@@ -1,0 +1,44 @@
+name: Something is broken
+description: herdctrl does something wrong
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Take out names, code and keys that are not for everyone. This page is public.
+  - type: textarea
+    id: did
+    attributes:
+      label: What did you do?
+      description: Step by step, so that we can do the same.
+      placeholder: "1. My Claude ran out\n2. I pressed Send to Jan\n3. …"
+    validations: {required: true}
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+    validations: {required: true}
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened?
+      description: The exact words of an error help a lot. So does a picture.
+    validations: {required: true}
+  - type: input
+    id: version
+    attributes:
+      label: Your version
+      description: What `herdctrl version` says
+      placeholder: herdctrl 1.8.4
+    validations: {required: true}
+  - type: dropdown
+    id: system
+    attributes:
+      label: Your system
+      options: [macOS, Windows, Linux]
+    validations: {required: true}
+  - type: checkboxes
+    id: want
+    attributes:
+      label: Do you want to fix it?
+      options:
+        - label: Yes. I wait until a maintainer assigns it to me, and then open a pull request.

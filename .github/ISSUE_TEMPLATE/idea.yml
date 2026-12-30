@@ -1,0 +1,27 @@
+name: An idea
+description: Something herdctrl should do, or do better
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What is the problem?
+      description: When does it happen, and to whom? Leave your solution for the next box.
+    validations: {required: true}
+  - type: textarea
+    id: change
+    attributes:
+      label: What would you change?
+      description: What would people see or do then?
+    validations: {required: true}
+  - type: textarea
+    id: other
+    attributes:
+      label: What else did you think of?
+      description: Other ways, or how you get around it today.
+  - type: checkboxes
+    id: want
+    attributes:
+      label: Do you want to build it?
+      options:
+        - label: Yes. I wait until a maintainer assigns it to me, and then open a pull request.

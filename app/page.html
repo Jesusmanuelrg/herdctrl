@@ -1,0 +1,1372 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>herdctrl</title>
+<link rel="stylesheet" href="/kit/kit.css">
+<style>
+/* kit.css has the look, the same as on herdctrl's site. Here is only what this window needs besides. */
+:root { --gravity: #7fa889; --gravity-light: #c9dccd; --muse: #9a7fc0; --muse-light: #d9cde8; --bad: #b3362b; }
+@media (prefers-color-scheme: dark) { :root { --gravity: #8fb597; --gravity-light: #3c5341; --muse: #ab92cf; --muse-light: #4b3f60; --bad: #ff8a7f; } }
+button { border: 0; background: none; padding: 0; margin: 0; text-align: inherit; -webkit-tap-highlight-color: transparent; }
+.bad { color: var(--bad); }
+.over, main { max-width: 720px; margin: 0 auto; padding-left: 40px; padding-right: 40px; }
+nav.over { display: flex; align-items: center; gap: 22px; padding-top: 44px; }
+.tab { font-size: 28px; line-height: 36px; font-weight: 600; letter-spacing: -.03em; color: var(--faint); border-radius: 8px; }
+.tab:hover, .tab[aria-current=page], .gear:hover, .gear[aria-current=page] { color: var(--ink); }
+.tab .dot { margin-left: 5px; vertical-align: 14px; background: var(--codex); }
+.gear { margin-left: auto; margin-right: -10px; width: 44px; height: 44px; display: grid; place-items: center; color: var(--faint); }
+main { padding-top: 28px; padding-bottom: 56px; display: flex; flex-direction: column; gap: 40px; }
+main.close { gap: 14px; }
+.sub { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-top: 44px; }
+.sub h1 { font-size: 28px; } .sub .end { margin-left: auto; display: flex; gap: 8px; }
+.back { width: 44px; height: 44px; margin-left: -14px; display: grid; place-items: center; color: var(--soft); } .back svg { transform: rotate(180deg); } .back:hover { color: var(--ink); }
+.buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; justify-content: flex-end; }
+.buttons > .btn.word { padding: 0 4px; } .buttons > .btn.word:first-child { margin-right: auto; }
+.card { gap: 20px; } .card h2 { font-size: 26px; line-height: 1.15; letter-spacing: -.03em; }
+.track { flex: 1; height: 8px; border-radius: 4px; background: var(--press); position: relative; overflow: hidden; }
+.track i { position: absolute; inset: 0 auto 0 0; border-radius: 4px; transition: width 1.2s cubic-bezier(.2,.8,.2,1), background 1.2s; }
+.track.moves i::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(255,255,255,.55), transparent); animation: moves 1.8s linear infinite; }
+@keyframes moves { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+.usage { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 40px 36px; }
+.usage .big { margin: 8px 0 14px; } .usage h2 { font-size: 15px; font-weight: 500; letter-spacing: -.01em; }
+.usage .none { margin: 18px 0 8px; font-size: 26px; font-weight: 500; letter-spacing: -.03em; color: var(--soft); }
+.meter i { transition: width .6s cubic-bezier(.2,.9,.2,1); } .dragging .meter i { transition: none; }
+.share { position: relative; } .share input { position: absolute; inset: -12px 0; width: 100%; height: calc(100% + 24px); margin: 0; opacity: 0; cursor: ew-resize; }
+.share .grip { position: absolute; top: 50%; translate: -50% -50%; width: 4px; height: 22px; border-radius: 2px; background: var(--ink); box-shadow: 0 0 0 2px var(--bg); opacity: 0; transition: opacity .15s; pointer-events: none; }
+.share:hover .grip, .share:focus-within .grip { opacity: 1; } .share:has(:focus-visible) .grip { box-shadow: 0 0 0 2px var(--bg), 0 0 0 5px #8fb0e8; }
+.line { display: flex; align-items: center; gap: 14px; min-width: 0; width: 100%; text-align: left; } .line.wraps { flex-wrap: wrap; } .line.wraps > .grow { flex-basis: 220px; }
+button.line, a.line { padding: 10px 12px; margin: -10px -12px; width: calc(100% + 24px); border-radius: 18px; } button.line:hover, a.line:hover { background: var(--press); } dialog button.line:hover, dialog a.line:hover { background: var(--fill); }
+.mini { width: 72px; flex: none; } .amount { width: 38px; text-align: right; font-weight: 500; font-variant-numeric: tabular-nums; }
+.name { display: block; font-weight: 500; } .note { display: block; font-size: 14px; color: var(--soft); }
+.tile.round { border-radius: 50%; } .plain .tile, dialog .tile { background: var(--fill); }
+.number { width: 18px; flex: none; font-size: 20px; font-weight: 600; color: var(--faint); }
+.shut { padding: 20px; border-radius: 24px; }
+.ready { white-space: nowrap; }
+:is(.line, .answer) > svg:last-child { color: var(--faint); flex: none; }
+.say .input { display: inline; }
+.say.tight { line-height: 40px; }
+.switch { width: 44px; height: 26px; flex: none; border-radius: 13px; padding: 3px; background: var(--press); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 10%, transparent); transition: background .2s; }
+.switch span { display: block; width: 20px; height: 20px; border-radius: 50%; background: var(--card); box-shadow: 0 1px 2px rgba(0,0,0,.25); transition: transform .2s; }
+@media (prefers-color-scheme: dark) { .switch:not(.on) span { background: var(--soft); } }
+.switch.on { background: var(--ink); } .switch.on span { transform: translateX(18px); background: var(--bg); } .switch.mixed span { transform: translateX(9px); }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; } .chip:has(.face), .chip:has(svg) { padding-left: 10px; } .panel .chip:not([aria-pressed=true]) { background: var(--press); }
+.input { min-height: 48px; } .input input, .input textarea { font-size: 15px; }
+.input.tall { min-height: 56px; } .input.tall input { font-size: 17px; }
+.more { font-size: 14px; font-weight: 500; color: var(--soft); text-align: left; } .more:hover { color: var(--ink); }
+.word-link { font-weight: 500; text-decoration: underline; text-decoration-color: var(--faint); text-underline-offset: 3px; }
+.fp { font: 500 .92em ui-monospace, Menlo, monospace; color: var(--ink); white-space: nowrap; }
+.code { user-select: all; } .joins { margin: 28px 0 8px; font-size: clamp(32px, 9.4vw, 62px); line-height: 1; font-weight: 600; letter-spacing: .01em; white-space: nowrap; user-select: all; } .panel .code { background: var(--card); }
+.fold { padding: 0 0 6px 54px; } .fold .line { min-height: 42px; }
+.rules { border-collapse: collapse; width: 100%; min-width: 600px; } .rules th, .rules td { text-align: left; padding: 11px 14px 11px 0; font-weight: 400; } .rules thead th { font-size: 14px; font-weight: 500; color: var(--soft); } .rules th[scope=row] { font-weight: 500; } .rules .row { --gap: 7px; font-size: 14px; white-space: nowrap; }
+
+.blank { display: inline-block; vertical-align: middle; max-width: 100%; border-radius: 14px; background: var(--press); animation: wait 1.1s ease-in-out infinite alternate; }
+.opening { min-height: 100vh; min-height: 100dvh; box-sizing: border-box; align-items: center; justify-content: center; animation: late .3s .4s both; } .opening img { width: 96px; animation: graze 1.6s steps(2) infinite; } @keyframes late { from { opacity: 0; } }
+
+/* The first start. */
+.first .btn.large, .welcome .btn.large { height: 52px; font-size: 15px; } .first { min-height: 100vh; min-height: 100dvh; box-sizing: border-box; padding: 72px 56px 48px; gap: 28px; } .first h1 { font-size: 34px; } .first.whose { padding-top: 110px; } .first > .foot { margin-top: auto; }
+.welcome { max-width: none; padding: 0; gap: 0; min-height: 100vh; min-height: 100dvh; } .welcome .view { height: min(53vh, 520px); min-height: 220px; position: relative; overflow: hidden; } .welcome .view > .art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 78% 50%; }
+.welcome .sheep { width: var(--w); } .welcome .words { padding: 40px 56px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 12px; } .welcome h1 { font-size: 38px; } .welcome .words > p { font-size: 17px; max-width: 400px; }
+.answer { display: flex; align-items: center; gap: 16px; padding: 20px 24px; border-radius: 28px; background: var(--fill); width: 100%; } .answer:hover { background: var(--press); } .answer h2 { font-size: 18px; }
+
+/* A window over the page comes from below, as it is small. */
+dialog { width: 656px; max-width: calc(100vw - 64px); margin: auto auto 32px; max-height: calc(100dvh - 64px); }
+dialog:focus { outline: none; } dialog[open] { animation: comes .22s cubic-bezier(.2,.8,.2,1); } @keyframes comes { from { opacity: 0; transform: translateY(24px); } }
+dialog > .foot { position: sticky; bottom: -32px; margin: 0 -32px -32px; padding: 14px 32px 32px; background: var(--bg); } dialog > .foot > p { flex: 1 1 200px; } dialog h3 { font-size: 14px; font-weight: 500; color: var(--soft); letter-spacing: -.01em; margin-bottom: 6px; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; } .two button { height: 150px; border-radius: 28px; background: var(--fill); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; font-size: 17px; font-weight: 600; } .two button:hover { background: var(--press); }
+.text { font-size: 16px; white-space: pre-line; overflow-wrap: anywhere; }
+pre { margin: 6px 0 0; max-height: 260px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--fill); border-radius: 18px; padding: 16px 18px; font: 12.5px/1.65 ui-monospace, Menlo, monospace; }
+pre .a { color: var(--good); } pre .d { color: var(--bad); } pre .h { color: var(--faint); }
+.file { display: flex; gap: 14px; align-items: baseline; } .file > :first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; } .file > :last-child { color: var(--soft); font-size: 14px; font-variant-numeric: tabular-nums; }
+#note { inset: auto auto 28px 50%; margin: 0; border: 0; width: max-content; white-space: pre-line; } #note:not(:popover-open) { display: none; }
+#wrong { inset: auto auto 24px 50%; translate: -50% 0; margin: 0; border: 0; width: min(656px, calc(100vw - 48px)); padding: 22px 24px; border-radius: 28px; background: var(--card); color: var(--ink); box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 9%, transparent), 0 18px 50px -12px rgba(0,0,0,.35); } #wrong .tile { background: var(--fill); }
+@media (max-width: 560px) { .over, main { padding-left: 20px; padding-right: 20px; } .first { padding: 48px 20px 32px; } .welcome { padding: 0; } .welcome .words { padding: 32px 20px; } dialog { width: 100vw; max-width: none; margin: auto 0 0; } dialog > .foot { margin: 0 -20px -32px; padding: 14px 20px 28px; } .fold { padding-left: 12px; } }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<dialog id="sheet" aria-labelledby="sheet-title"></dialog>
+<dialog id="sure" aria-labelledby="sure-title"></dialog>
+<div id="note" role="status" aria-live="polite" popover="manual"></div>
+<div id="wrong" data-key="wrong" role="alert" popover="manual"></div>
+<script>
+const key = location.hash.slice(1), native = window.webkit?.messageHandlers?.herdctrl
+const $ = id => document.getElementById(id)
+
+// Everything that others wrote goes in as text, never as markup.
+const SVG = new Set(["svg", "path"])
+function h(tag, props, ...kids) {
+  const e = SVG.has(tag) ? document.createElementNS("http://www.w3.org/2000/svg", tag) : document.createElement(tag)
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v === null || v === undefined || v === false) continue
+    if (k.startsWith("on")) e[k] = v
+    else if (k === "key") e.dataset.key = v
+    else if (k === "value") { e.setAttribute("value", v); e.value = v }
+    else e.setAttribute(k, v === true ? "" : v)
+  }
+  for (const c of kids.flat(Infinity)) if (c !== null && c !== undefined && c !== false && c !== "") e.append(c instanceof Node ? c : String(c))
+  return e
+}
+
+// The page is drawn again on every change, and morph keeps the elements that stay, so transitions run and
+// focus stays where it was.
+const EVENTS = ["onclick", "oninput", "onchange", "onkeydown", "onpointerup", "onblur"]
+function keys(nodes) {
+  const seen = {}
+  return nodes.map(n => {
+    if (n.dataset?.key) return "k" + n.dataset.key
+    const kind = n.nodeName === "BUTTON" ? "BUTTON " + n.textContent + " " : n.nodeName
+    return kind + (seen[kind] = (seen[kind] || 0) + 1)
+  })
+}
+function morph(a, b) {
+  if (a.nodeType !== 1) { if (a.nodeValue !== b.nodeValue) a.nodeValue = b.nodeValue; return }
+  for (const { name } of [...a.attributes]) if (!b.hasAttribute(name)) a.removeAttribute(name)
+  for (const { name, value } of b.attributes) if (a.getAttribute(name) !== value) a.setAttribute(name, value)
+  for (const ev of EVENTS) if (a[ev] !== b[ev]) a[ev] = b[ev]
+  if (a.tagName === "INPUT" && a !== document.activeElement && b.hasAttribute("value") && a.value !== b.getAttribute("value")) a.value = b.getAttribute("value")
+  children(a, [...b.childNodes])
+  if (a.tagName === "SELECT" && a !== document.activeElement && a.value !== a.dataset.now) a.value = a.dataset.now
+}
+function children(a, want) {
+  const old = new Map(), have = [...a.childNodes], oldKeys = keys(have)
+  have.forEach((n, i) => old.set(oldKeys[i], n))
+  // A button stays the one with its words, so a click on it is never one on the button that came beside it. One whose words
+  // changed goes on as the first that is left.
+  const wanted = keys(want), left = oldKeys.filter(k => k.startsWith("BUTTON ") && !wanted.includes(k))
+  const next = wanted.map((k, i) => {
+    if (!old.has(k) && k.startsWith("BUTTON ") && left.length) k = left.shift()
+    const o = old.get(k)
+    if (o && o.nodeName === want[i].nodeName) { old.delete(k); morph(o, want[i]); return o }
+    return want[i]
+  })
+  for (const o of old.values()) o.remove()
+  next.forEach((n, i) => { if (a.childNodes[i] !== n) a.insertBefore(n, a.childNodes[i] || null) })
+}
+
+// What the page shows that the server does not keep.
+let view = null, drawn = "", busy = 0, orders = 0, noteTimer
+const store = (k, v) => { try { sessionStorage[k] = typeof v === "string" ? v : JSON.stringify(v) } catch {} }
+const ui = { tab: ["now", "people", "settings"].includes(sessionStorage.tab) ? sessionStorage.tab : "now", page: null, setup: sessionStorage.setup, step: +(sessionStorage.step || 0), entering: false,
+  joining: null, sheet: null, at: null, project: null, find: { projects: "", people: "" }, all: {}, unfolded: "", dismissed: JSON.parse(sessionStorage.dismissed || "[]"), draft: {}, suggest: null, changes: [], flipped: {},
+  teams: null, login: "", hits: { text: "", list: [], problem: "" }, access: "", enter: "", byLink: false, joinLater: false, theirCode: "", invite: { place: "", label: "" }, shared: null, folder: false, focus: null, paste: "", seen: {}, failed: "" }
+function set(part) { Object.assign(ui, part); render() }
+
+// Icons are from Phosphor (MIT).
+const ICONS = {
+  "arrow-down": "M205.66,149.66l-72,72a8,8,0,0,1-11.32,0l-72-72a8,8,0,0,1,11.32-11.32L120,196.69V40a8,8,0,0,1,16,0V196.69l58.34-58.35a8,8,0,0,1,11.32,11.32Z",
+  "buildings": "M240,208H224V96a16,16,0,0,0-16-16H144V32a16,16,0,0,0-24.88-13.32L39.12,72A16,16,0,0,0,32,85.34V208H16a8,8,0,0,0,0,16H240a8,8,0,0,0,0-16ZM208,96V208H144V96ZM48,85.34,128,32V208H48ZM112,112v16a8,8,0,0,1-16,0V112a8,8,0,1,1,16,0Zm-32,0v16a8,8,0,0,1-16,0V112a8,8,0,1,1,16,0Zm0,56v16a8,8,0,0,1-16,0V168a8,8,0,0,1,16,0Zm32,0v16a8,8,0,0,1-16,0V168a8,8,0,0,1,16,0Z",
+  "caret-right": "M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z",
+  "check": "M229.66,77.66l-128,128a8,8,0,0,1-11.32,0l-56-56a8,8,0,0,1,11.32-11.32L96,188.69,218.34,66.34a8,8,0,0,1,11.32,11.32Z",
+  "gear-six": "M128,80a48,48,0,1,0,48,48A48.05,48.05,0,0,0,128,80Zm0,80a32,32,0,1,1,32-32A32,32,0,0,1,128,160Zm109.94-52.79a8,8,0,0,0-3.89-5.4l-29.83-17-.12-33.62a8,8,0,0,0-2.83-6.08,111.91,111.91,0,0,0-36.72-20.67,8,8,0,0,0-6.46.59L128,41.85,97.88,25a8,8,0,0,0-6.47-.6A112.1,112.1,0,0,0,54.73,45.15a8,8,0,0,0-2.83,6.07l-.15,33.65-29.83,17a8,8,0,0,0-3.89,5.4,106.47,106.47,0,0,0,0,41.56,8,8,0,0,0,3.89,5.4l29.83,17,.12,33.62a8,8,0,0,0,2.83,6.08,111.91,111.91,0,0,0,36.72,20.67,8,8,0,0,0,6.46-.59L128,214.15,158.12,231a7.91,7.91,0,0,0,3.9,1,8.09,8.09,0,0,0,2.57-.42,112.1,112.1,0,0,0,36.68-20.73,8,8,0,0,0,2.83-6.07l.15-33.65,29.83-17a8,8,0,0,0,3.89-5.4A106.47,106.47,0,0,0,237.94,107.21Zm-15,34.91-28.57,16.25a8,8,0,0,0-3,3c-.58,1-1.19,2.06-1.81,3.06a7.94,7.94,0,0,0-1.22,4.21l-.15,32.25a95.89,95.89,0,0,1-25.37,14.3L134,199.13a8,8,0,0,0-3.91-1h-.19c-1.21,0-2.43,0-3.64,0a8.08,8.08,0,0,0-4.1,1l-28.84,16.1A96,96,0,0,1,67.88,201l-.11-32.2a8,8,0,0,0-1.22-4.22c-.62-1-1.23-2-1.8-3.06a8.09,8.09,0,0,0-3-3.06l-28.6-16.29a90.49,90.49,0,0,1,0-28.26L61.67,97.63a8,8,0,0,0,3-3c.58-1,1.19-2.06,1.81-3.06a7.94,7.94,0,0,0,1.22-4.21l.15-32.25a95.89,95.89,0,0,1,25.37-14.3L122,56.87a8,8,0,0,0,4.1,1c1.21,0,2.43,0,3.64,0a8.08,8.08,0,0,0,4.1-1l28.84-16.1A96,96,0,0,1,188.12,55l.11,32.2a8,8,0,0,0,1.22,4.22c.62,1,1.23,2,1.8,3.06a8.09,8.09,0,0,0,3,3.06l28.6,16.29A90.49,90.49,0,0,1,222.9,142.12Z",
+  "github-logo": "M208.31,75.68A59.78,59.78,0,0,0,202.93,28,8,8,0,0,0,196,24a59.75,59.75,0,0,0-48,24H124A59.75,59.75,0,0,0,76,24a8,8,0,0,0-6.93,4,59.78,59.78,0,0,0-5.38,47.68A58.14,58.14,0,0,0,56,104v8a56.06,56.06,0,0,0,48.44,55.47A39.8,39.8,0,0,0,96,192v8H72a24,24,0,0,1-24-24A40,40,0,0,0,8,136a8,8,0,0,0,0,16,24,24,0,0,1,24,24,40,40,0,0,0,40,40H96v16a8,8,0,0,0,16,0V192a24,24,0,0,1,48,0v40a8,8,0,0,0,16,0V192a39.8,39.8,0,0,0-8.44-24.53A56.06,56.06,0,0,0,216,112v-8A58.14,58.14,0,0,0,208.31,75.68ZM200,112a40,40,0,0,1-40,40H112a40,40,0,0,1-40-40v-8a41.74,41.74,0,0,1,6.9-22.48A8,8,0,0,0,80,73.83a43.81,43.81,0,0,1,.79-33.58,43.88,43.88,0,0,1,32.32,20.06A8,8,0,0,0,119.82,64h32.35a8,8,0,0,0,6.74-3.69,43.87,43.87,0,0,1,32.32-20.06A43.81,43.81,0,0,1,192,73.83a8.09,8.09,0,0,0,1,7.65A41.72,41.72,0,0,1,200,104Z",
+  "link-simple": "M165.66,90.34a8,8,0,0,1,0,11.32l-64,64a8,8,0,0,1-11.32-11.32l64-64A8,8,0,0,1,165.66,90.34ZM215.6,40.4a56,56,0,0,0-79.2,0L106.34,70.45a8,8,0,0,0,11.32,11.32l30.06-30a40,40,0,0,1,56.57,56.56l-30.07,30.06a8,8,0,0,0,11.31,11.32L215.6,119.6a56,56,0,0,0,0-79.2ZM138.34,174.22l-30.06,30.06a40,40,0,1,1-56.56-56.57l30.05-30.05a8,8,0,0,0-11.32-11.32L40.4,136.4a56,56,0,0,0,79.2,79.2l30.06-30.07a8,8,0,0,0-11.32-11.31Z",
+  "lock-simple": "M208,80H176V56a48,48,0,0,0-96,0V80H48A16,16,0,0,0,32,96V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V96A16,16,0,0,0,208,80ZM96,56a32,32,0,0,1,64,0V80H96ZM208,208H48V96H208V208Z",
+  "laptop": "M232,168h-8V72a24,24,0,0,0-24-24H56A24,24,0,0,0,32,72v96H24a8,8,0,0,0-8,8v16a24,24,0,0,0,24,24H216a24,24,0,0,0,24-24V176A8,8,0,0,0,232,168ZM48,72a8,8,0,0,1,8-8H200a8,8,0,0,1,8,8v96H48ZM224,192a8,8,0,0,1-8,8H40a8,8,0,0,1-8-8v-8H224ZM152,88a8,8,0,0,1-8,8H112a8,8,0,0,1,0-16h32A8,8,0,0,1,152,88Z",
+  "magnifying-glass": "M229.66,218.34l-50.07-50.06a88.11,88.11,0,1,0-11.31,11.31l50.06,50.07a8,8,0,0,0,11.32-11.32ZM40,112a72,72,0,1,1,72,72A72.08,72.08,0,0,1,40,112Z",
+  "plugs": "M149.66,138.34a8,8,0,0,0-11.32,0L120,156.69,99.31,136l18.35-18.34a8,8,0,0,0-11.32-11.32L88,124.69,69.66,106.34a8,8,0,0,0-11.32,11.32L64.69,124,41.37,147.31a32,32,0,0,0,0,45.26l5.38,5.37-28.41,28.4a8,8,0,0,0,11.32,11.32l28.4-28.41,5.37,5.38a32,32,0,0,0,45.26,0L132,191.31l6.34,6.35a8,8,0,0,0,11.32-11.32L131.31,168l18.35-18.34A8,8,0,0,0,149.66,138.34Zm-52.29,65a16,16,0,0,1-22.62,0L52.69,181.25a16,16,0,0,1,0-22.62L76,135.31,120.69,180Zm140.29-185a8,8,0,0,0-11.32,0l-28.4,28.41-5.37-5.38a32.05,32.05,0,0,0-45.26,0L124,64.69l-6.34-6.35a8,8,0,0,0-11.32,11.32l80,80a8,8,0,0,0,11.32-11.32L191.31,132l23.32-23.31a32,32,0,0,0,0-45.26l-5.38-5.37,28.41-28.4A8,8,0,0,0,237.66,18.34Zm-34.35,79L180,120.69,135.31,76l23.32-23.31a16,16,0,0,1,22.62,0l22.06,22A16,16,0,0,1,203.31,97.37Z",
+  "plus": "M224,128a8,8,0,0,1-8,8H136v80a8,8,0,0,1-16,0V136H40a8,8,0,0,1,0-16h80V40a8,8,0,0,1,16,0v80h80A8,8,0,0,1,224,128Z",
+  "user": "M230.92,212c-15.23-26.33-38.7-45.21-66.09-54.16a72,72,0,1,0-73.66,0C63.78,166.78,40.31,185.66,25.08,212a8,8,0,1,0,13.85,8c18.84-32.56,52.14-52,89.07-52s70.23,19.44,89.07,52a8,8,0,1,0,13.85-8ZM72,96a56,56,0,1,1,56,56A56.06,56.06,0,0,1,72,96Z",
+  "users-three": "M244.8,150.4a8,8,0,0,1-11.2-1.6A51.6,51.6,0,0,0,192,128a8,8,0,0,1-7.37-4.89,8,8,0,0,1,0-6.22A8,8,0,0,1,192,112a24,24,0,1,0-23.24-30,8,8,0,1,1-15.5-4A40,40,0,1,1,219,117.51a67.94,67.94,0,0,1,27.43,21.68A8,8,0,0,1,244.8,150.4ZM190.92,212a8,8,0,1,1-13.84,8,57,57,0,0,0-98.16,0,8,8,0,1,1-13.84-8,72.06,72.06,0,0,1,33.74-29.92,48,48,0,1,1,58.36,0A72.06,72.06,0,0,1,190.92,212ZM128,176a32,32,0,1,0-32-32A32,32,0,0,0,128,176ZM72,120a8,8,0,0,0-8-8A24,24,0,1,1,87.24,82a8,8,0,1,0,15.5-4A40,40,0,1,0,37,117.51,67.94,67.94,0,0,0,9.6,139.19a8,8,0,1,0,12.8,9.61A51.6,51.6,0,0,1,64,128,8,8,0,0,0,72,120Z",
+  "warning-circle": "M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm0,192a88,88,0,1,1,88-88A88.1,88.1,0,0,1,128,216Zm-8-80V80a8,8,0,0,1,16,0v56a8,8,0,0,1-16,0Zm20,36a12,12,0,1,1-12-12A12,12,0,0,1,140,172Z",
+  "wifi-slash": "M213.92,210.62a8,8,0,1,1-11.84,10.76l-52-57.15a60,60,0,0,0-57.41,7.24,8,8,0,1,1-9.42-12.93A75.43,75.43,0,0,1,128,144c1.28,0,2.55,0,3.82.1L104.9,114.49A108,108,0,0,0,61,135.31,8,8,0,0,1,49.73,134,8,8,0,0,1,51,122.77a124.27,124.27,0,0,1,41.71-21.66L69.37,75.4a155.43,155.43,0,0,0-40.29,24A8,8,0,0,1,18.92,87,171.87,171.87,0,0,1,58,62.86L42.08,45.38A8,8,0,1,1,53.92,34.62ZM128,192a12,12,0,1,0,12,12A12,12,0,0,0,128,192ZM237.08,87A172.3,172.3,0,0,0,106,49.4a8,8,0,1,0,2,15.87A158.33,158.33,0,0,1,128,64a156.25,156.25,0,0,1,98.92,35.37A8,8,0,0,0,237.08,87ZM195,135.31a8,8,0,0,0,11.24-1.3,8,8,0,0,0-1.3-11.24,124.25,124.25,0,0,0-51.73-24.2A8,8,0,1,0,150,114.24,108.12,108.12,0,0,1,195,135.31Z",
+  "x": "M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z"
+}
+const LOGOS = {
+  claude: "M20.998 10.949H24v3.102h-3v3.028h-1.487V20H18v-2.921h-1.487V20H15v-2.921H9V20H7.488v-2.921H6V20H4.487v-2.921H3V14.05H0V10.95h3V5h17.998v5.949zM6 10.949h1.488V8.102H6v2.847zm10.51 0H18V8.102h-1.49v2.847z",
+  codex: "M9.205 8.658v-2.26c0-.19.072-.333.238-.428l4.543-2.616c.619-.357 1.356-.523 2.117-.523 2.854 0 4.662 2.212 4.662 4.566 0 .167 0 .357-.024.547l-4.71-2.759a.797.797 0 00-.856 0l-5.97 3.473zm10.609 8.8V12.06c0-.333-.143-.57-.429-.737l-5.97-3.473 1.95-1.118a.433.433 0 01.476 0l4.543 2.617c1.309.76 2.189 2.378 2.189 3.948 0 1.808-1.07 3.473-2.76 4.163zM7.802 12.703l-1.95-1.142c-.167-.095-.239-.238-.239-.428V5.899c0-2.545 1.95-4.472 4.591-4.472 1 0 1.927.333 2.712.928L8.23 5.067c-.285.166-.428.404-.428.737v6.898zM12 15.128l-2.795-1.57v-3.33L12 8.658l2.795 1.57v3.33L12 15.128zm1.796 7.23c-1 0-1.927-.332-2.712-.927l4.686-2.712c.285-.166.428-.404.428-.737v-6.898l1.974 1.142c.167.095.238.238.238.428v5.233c0 2.545-1.974 4.472-4.614 4.472zm-5.637-5.303l-4.544-2.617c-1.308-.761-2.188-2.378-2.188-3.948A4.482 4.482 0 014.21 6.327v5.423c0 .333.143.571.428.738l5.947 3.449-1.95 1.118a.432.432 0 01-.476 0zm-.262 3.9c-2.688 0-4.662-2.021-4.662-4.519 0-.19.024-.38.047-.57l4.686 2.71c.286.167.571.167.856 0l5.97-3.448v2.26c0 .19-.07.333-.237.428l-4.543 2.616c-.619.357-1.356.523-2.117.523zm5.899 2.83a5.947 5.947 0 005.827-4.756C22.287 18.339 24 15.84 24 13.296c0-1.665-.713-3.282-1.998-4.448.119-.5.19-.999.19-1.498 0-3.401-2.759-5.947-5.946-5.947-.642 0-1.26.095-1.88.31A5.962 5.962 0 0010.205 0a5.947 5.947 0 00-5.827 4.757C1.713 5.447 0 7.945 0 10.49c0 1.666.713 3.283 1.998 4.448-.119.5-.19 1-.19 1.499 0 3.401 2.759 5.946 5.946 5.946.642 0 1.26-.095 1.88-.309a5.96 5.96 0 004.162 1.713z",
+  gravity: "M21.751 22.607c1.34 1.005 3.35.335 1.508-1.508C17.73 15.74 18.904 1 12.037 1 5.17 1 6.342 15.74.815 21.1c-2.01 2.009.167 2.511 1.507 1.506 5.192-3.517 4.857-9.714 9.715-9.714 4.857 0 4.522 6.197 9.714 9.715z",
+  muse: "M6.915 4.03c-1.968 0-3.683 1.28-4.871 3.113C.704 9.208 0 11.883 0 14.449c0 .706.07 1.369.21 1.973a6.624 6.624 0 0 0 .265.86 5.297 5.297 0 0 0 .371.761c.696 1.159 1.818 1.927 3.593 1.927 1.497 0 2.633-.671 3.965-2.444.76-1.012 1.144-1.626 2.663-4.32l.756-1.339.186-.325c.061.1.121.196.183.3l2.152 3.595c.724 1.21 1.665 2.556 2.47 3.314 1.046.987 1.992 1.22 3.06 1.22 1.075 0 1.876-.355 2.455-.843a3.743 3.743 0 0 0 .81-.973c.542-.939.861-2.127.861-3.745 0-2.72-.681-5.357-2.084-7.45-1.282-1.912-2.957-2.93-4.716-2.93-1.047 0-2.088.467-3.053 1.308-.652.57-1.257 1.29-1.82 2.05-.69-.875-1.335-1.547-1.958-2.056-1.182-.966-2.315-1.303-3.454-1.303zm10.16 2.053c1.147 0 2.188.758 2.992 1.999 1.132 1.748 1.647 4.195 1.647 6.4 0 1.548-.368 2.9-1.839 2.9-.58 0-1.027-.23-1.664-1.004-.496-.601-1.343-1.878-2.832-4.358l-.617-1.028a44.908 44.908 0 0 0-1.255-1.98c.07-.109.141-.224.211-.327 1.12-1.667 2.118-2.602 3.358-2.602zm-10.201.553c1.265 0 2.058.791 2.675 1.446.307.327.737.871 1.234 1.579l-1.02 1.566c-.757 1.163-1.882 3.017-2.837 4.338-1.191 1.649-1.81 1.817-2.486 1.817-.524 0-1.038-.237-1.383-.794-.263-.426-.464-1.13-.464-2.046 0-2.221.63-4.535 1.66-6.088.454-.687.964-1.226 1.533-1.533a2.264 2.264 0 0 1 1.088-.285z"
+}
+// The terms of Google and Meta do not allow sharing these between people, so they have no part for others.
+const ONLY_MINE = { gravity: "Google doesn’t allow sharing Antigravity, so it is just for you.", muse: "Meta doesn’t allow sharing Muse, so it is just for you. herdctrl starts it with training on your code switched off." }
+const byItself = id => !mineOf(id)?.SignsIn // it signs in in its own window, and one person has it
+const onlyMine = id => byItself(id) && !(view.Agents || []).some(a => a.Agent === id && a.Lends)
+const NAMES = { claude: "Claude", codex: "Codex", gravity: "Antigravity", muse: "Muse" }
+const agentOf = id => (id || "").replace(/\d+$/, "")
+const mineOf = id => (view.Agents || []).find(a => a.Agent === id)
+// A plan is called as it was bought, such as Claude Max. Someone else's agent is only Claude or Codex.
+const A = id => mineOf(id)?.Shown || NAMES[agentOf(id)] || id || "Your agent"
+const called = org => org ? org[0].toUpperCase() + org.slice(1) : ""
+const icon = (name, size = 20) => h("svg", { viewBox: "0 0 256 256", width: size, height: size, fill: "currentColor", "aria-hidden": "true" }, h("path", { d: ICONS[name] }))
+const logo = (id, size = 20) => { const a = agentOf(id); return LOGOS[a] ? h("svg", { viewBox: "0 0 24 24", width: size, height: size, fill: a === "claude" ? "#D97757" : "currentColor", "aria-hidden": "true" }, h("path", { "fill-rule": "evenodd", d: LOGOS[a] })) : icon("user", size) }
+
+// A face is a small dithered blend of two colours that come from the name, the same as on the site.
+const painted = {}
+function paint(name) {
+  if (painted[name]) return painted[name]
+  let n = 0
+  for (const c of name) n = (n * 31 + c.charCodeAt(0)) >>> 0
+  const size = 16, el = h("canvas", { width: size, height: size }), g = el.getContext("2d"), hue = n % 360, turn = (n >> 9) % 628 / 100, bayer = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const at = .5 + ((x - 7.5) * Math.cos(turn) + (y - 7.5) * Math.sin(turn)) / 20
+    g.fillStyle = at > (bayer[y % 4 * 4 + x % 4] + .5) / 16 ? `hsl(${hue} 48% 42%)` : `hsl(${hue + 38} 68% 76%)`
+    g.fillRect(x, y, 1, 1)
+  }
+  return painted[name] = el.toDataURL()
+}
+// Someone's face comes from their GitHub name when I know it. A square is a group, a company or a project.
+const loginOf = who => who === "you" ? view.Login || view.Name || "you" : (view.People || []).find(p => p.Name === who)?.GitHub?.Login || who || "?"
+const face = (who, size = 40, square = false) => who?.agent ? tile(who.agent, size) : who === "+" ? h("span", { class: "tile round", style: `width:${size}px;height:${size}px` }, icon("plus", Math.round(size * .45)))
+  : h("img", { class: "face" + (square ? " square" : ""), style: `--size:${size}px`, src: paint(square ? who : loginOf(who)), alt: "" })
+const tile = (id, size = 44) => h("span", { class: "tile", style: `width:${size}px;height:${size}px` }, ICONS[id] ? icon(id, Math.round(size / 2)) : logo(id, Math.round(size / 2)))
+const faces = (names, size = 30) => h("span", { class: "faces" }, names.slice(0, 3).map(n => face(n, size)))
+
+const el = (cls, ...kids) => h("div", { class: cls }, kids)
+const col = (gap, ...kids) => h("div", { class: "col", style: `--gap:${gap}px` }, kids)
+const row = (gap, ...kids) => h("div", { class: "row", style: `--gap:${gap}px` }, kids)
+const soft = (...kids) => h("p", { class: "soft small" }, kids)
+const two = (name, note) => h("span", { class: "grow" }, h("span", { class: "name" }, name), note && h("span", { class: "note" }, note))
+const line = (picture, name, note, ...end) => el("line", picture, two(name, note), end)
+const panel = (...kids) => h("section", { class: "panel" }, kids)
+const meter = (id, keep, others = 0, thin = false) => { const a = agentOf(id); return h("span", { class: "meter" + (thin ? " thin" : ""), role: "img", "aria-label": others ? `${keep + others}% left, ${keep}% for you, ${others}% for others` : `${keep}% left` },
+  h("i", { style: `width:${keep}%;background:var(--${a})`, hidden: keep <= 0 }), h("i", { style: `width:${others}%;background:var(--${a}-light)`, hidden: others <= 0 }), h("i", { style: "background:var(--press)" })) }
+
+const num = n => Math.round(n * 10) / 10
+const day = t => new Date(t).toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" })
+const moment = t => new Date(t).toLocaleString(undefined, { weekday: "short", day: "numeric", month: "long", hour: "numeric", minute: "2-digit" })
+const clock = t => new Date(t).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })
+const when = t => new Date(t).toDateString() === new Date().toDateString() ? clock(t) : day(t)
+const ago = t => { const m = Math.round((Date.now() - new Date(t)) / 60000); return m < 1 ? "just now" : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : m < 2880 ? "yesterday" : `${Math.round(m / 1440)} days ago` }
+const base = p => p.split(/[\\/]/).pop()
+const cut = (text, n) => text.length > n ? text.slice(0, n).replace(/\s+\S*$/, "") + "…" : text
+// Git errors run to many lines. The page shows the start; the rest is in the tooltip.
+const brief = text => cut(text.replace(/\s+/g, " "), 220)
+const short = p => { const parts = p.split(/[\\/]/).filter(Boolean); return parts.length > 2 ? "…/" + parts.slice(-2).join("/") : p }
+const list = words => words.length < 2 ? words.join("") : words.slice(0, -1).join(", ") + " and " + words.at(-1)
+const few = (l, n = 2) => l.length <= n + 1 ? list(l) : `${l.slice(0, n).join(", ")} and ${l.length - n} more`
+const reset = t => t && !String(t).startsWith("0001")
+const upper = text => text ? text[0].toUpperCase() + text.slice(1) : ""
+// herdctrl itself writes straight apostrophes, as a terminal does.
+const curly = text => text.replace(/(\p{L})'(\p{L})/gu, "$1’$2")
+const sentence = text => { text = curly(text.trim()); if (!/^herdctrl\b/.test(text)) text = upper(text); return /[.?!…]$/.test(text) ? text : text + "." }
+
+// btn(label, what, kind, more). What may take its time: the button waits, so it cannot be pressed twice.
+function btn(label, act, kind = "", { sign, ...more } = {}) {
+  return h("button", { type: "button", class: "btn " + kind, ...more, onclick: async ev => { const b = ev.currentTarget; b.disabled = true; try { await act(ev) } catch (e) { wrong(e) } finally { b.disabled = false } } }, sign && icon(sign, 18), label)
+}
+const link = (label, href, kind = "") => h("a", { class: "btn " + kind, href, target: "_blank", rel: "noopener noreferrer" }, label)
+const small = (label, act, kind = "", more) => btn(label, act, "small " + kind, more)
+const more = (label, act, extra = {}) => h("button", { type: "button", class: "more", ...extra, onclick: act }, label)
+// A setting is a sentence, and the words that change are lists.
+const pick = (label, options, now, then) => h("select", { "aria-label": label, "data-now": String(now), onchange: async e => { const s = e.currentTarget; try { await then(options.find(([v]) => String(v) === s.value)[0]) } catch (x) { wrong(x) } if (s.value !== s.dataset.now) s.value = s.dataset.now } },
+  options.map(([v, text]) => h("option", { value: String(v), selected: String(v) === String(now) }, text)))
+const say = (...kids) => h("p", { class: "say" }, kids)
+const chip = (label, on, act, picture) => h("button", { type: "button", class: "chip", "aria-pressed": String(!!on), onclick: act }, picture, label)
+const field = (name, props = {}, sign, ...end) => h("label", { class: "input" + (props.tall ? " tall" : "") }, sign && icon(sign, 20), h("input", { type: "text", placeholder: name, "aria-label": name, autocomplete: "off", spellcheck: "false", ...props, tall: null }), end)
+const area = (name, props = {}) => h("label", { class: "input" }, h("textarea", { placeholder: name, "aria-label": name, rows: 4, ...props }))
+const enter = act => e => { if (e.key === "Enter") { e.preventDefault(); act(e) } }
+// While I drag, the page shows what it would be, and it is saved when I let go.
+const slider = (id, label, value, most, plan, save) => {
+  const shown = ui.draft[id] ?? value, top = Math.max(most, value)
+  return h("input", { class: "range", key: "r" + id, type: "range", min: 0, max: top, step: 5, value: shown, "aria-label": label, "aria-valuetext": shown + "%", style: `--tone:var(--${agentOf(plan) || "ink"});--at:${shown / top * 100}%`,
+    oninput: e => { ui.draft[id] = +e.target.value; render() }, onchange: async e => { await save(+e.target.value); delete ui.draft[id]; render() } })
+}
+// A switch moves at once and never waits. Until the last order that act started is answered, it shows what was asked for.
+function toggle(now, label, act) {
+  const state = ui.flipped[label]?.to ?? now
+  const flip = () => {
+    const to = state !== true, asked = act(to), mine = ui.flipped[label] = { to }
+    render()
+    Promise.resolve(asked).finally(() => { if (ui.flipped[label] === mine) { delete ui.flipped[label]; render() } })
+  }
+  return h("button", { type: "button", role: "switch", class: "switch" + (state === true ? " on" : state === "mixed" ? " mixed" : ""), "aria-checked": String(state), "aria-label": label, onclick: flip }, h("span"))
+}
+const showAll = (id, shown, all) => all.length > shown.length && more(`Show all ${all.length}`, () => { ui.all[id] = true; render() }, { key: "all" + id })
+
+// Failed is an error in words for a person, with its exact text in details. Any other error is a mistake of this page itself.
+class Failed extends Error {}
+const failed = (text, more) => Object.assign(new Failed(text), more)
+const wordsOf = e => e instanceof Failed ? e.message : "This page made a mistake. Close it, and open it from herdctrl again"
+const detailsOf = e => e.details || (e instanceof Failed ? "" : `herdctrl ${view?.Version || ""}, page\n${e?.stack || e}`.replaceAll(key || "\0", ""))
+const GONE = "herdctrl gives no answer. Open herdctrl again, and look here whether it went through", UNSAID = "herdctrl could not do this. Look here whether it went through, and try again"
+async function call(path, body) {
+  let r, text, data
+  try {
+    r = await fetch(path, { method: body ? "POST" : "GET", headers: { "X-Herdctrl-Key": key, ...(document.hidden ? {} : { "X-Herdctrl-Seen": "1" }) }, body: body && JSON.stringify(body) })
+    text = await r.text()
+  } catch { throw failed(GONE, { gone: true }) }
+  if (r.status === 404) throw failed("This page is from before. Open it from herdctrl again", { old: true })
+  try { data = JSON.parse(text) } catch { throw failed(UNSAID, { details: `herdctrl ${view?.Version || ""}, page\n${path} answered ${r.status} with ${text.length} characters that are no answer` }) }
+  if (!r.ok) throw failed(data?.Problem || UNSAID, { kind: data?.Kind, details: data?.Details })
+  return data
+}
+async function order(body, answered) {
+  busy++
+  orders++
+  try { const v = await call("/do", body); view = v; answered?.(); note(v.Said); arrived(); render(); return v }
+  catch (e) { answered?.(e); wrong(e, SAFE[body.Do]); render(); return false }
+  finally { busy-- }
+}
+// Each change waits for the one before it and starts from its answer, so a quick second one does not undo the first.
+let turn = Promise.resolve()
+const inTurn = (make, answered) => turn = turn.catch(() => {}).then(() => order(make(), answered))
+const saveSettings = change => inTurn(() => ({ Do: "settings", Settings: { ...view.Settings, ...(change instanceof Function ? change(view.Settings) : change) } }))
+
+// update ends this herdctrl, and the new one opens a page of its own.
+async function update() {
+  set({ updating: true })
+  try { await call("/do", { Do: "update" }) } catch (e) { ui.updating = false; wrong(e, "The herdctrl you have goes on."); render() }
+}
+
+function note(text) {
+  if (!text) return
+  const t = $("note")
+  t.textContent = text
+  if (t.matches(":popover-open")) t.hidePopover() // shown again, so it sits above an open sheet
+  t.showPopover()
+  requestAnimationFrame(() => requestAnimationFrame(() => t.classList.add("on")))
+  clearTimeout(noteTimer)
+  noteTimer = setTimeout(() => { t.classList.remove("on"); setTimeout(() => t.classList.contains("on") || t.hidePopover(), 300) }, 2600 + text.length * 30)
+}
+// The exact text of what went wrong is for whoever helps. herdctrl took each login and key out of it.
+const copyDetails = (text, kind = "word") => text && btn("Copy the details", async ev => { const b = ev.currentTarget; b.textContent = await copy(text) ? "Copied" : "Run herdctrl details to see them" }, kind)
+// What did not work stays until it is read: what happened, that the work is safe when it is, and what to do.
+const TASK = "Your task is still here.", SAFE = { pass: TASK, next: TASK, continue: TASK, withdraw: TASK, reply: "Your answer was not sent.", back: "The result is still there.", settings: "The setting stays as it was.", "approve computer": "Nothing went to that computer.", "start anew": "Nothing changed.", "whose plan": "The account stays as it was." }
+function wrong(e, safe) {
+  const lost = e.gone, text = sentence(wordsOf(e))
+  const at = text.search(/[.?!:] /), head = at > 0 && at < 90 ? text.slice(0, at + 1).replace(/[.:]$/, "") : "That did not work"
+  const rest = head === "That did not work" ? (head === text.replace(/\.$/, "") ? "" : text) : sentence(text.slice(at + 2)), w = $("wrong"), close = () => w.hidePopover()
+  children(w, [el("trouble", h("span", { class: "tile round" }, icon("warning-circle", 22)), el("words", h("h2", { style: "font-size:19px" }, head), h("p", { class: "soft" }, [!lost && safe, rest].filter(Boolean).join(" "))), copyDetails(detailsOf(e)), btn("OK", close, "main"))])
+  if (w.matches(":popover-open")) w.hidePopover()
+  ;($("sheet").open ? $("sheet") : document.body).append(w) // Under an open sheet nothing outside of it can be pressed.
+  w.showPopover()
+}
+// sure asks before something that others notice or that cannot be undone. Closing it is a no.
+// It can offer something else, and choosing that is a no to the question too.
+const sure = (title, text, yes = "Go on", other, instead) => new Promise(done => {
+  const d = $("sure"), end = answer => () => { done(answer); d.close() }
+  d.onclose = () => done(false)
+  children(d, [h("h2", { id: "sure-title" }, title), col(12, text.split("\n\n").map(t => h("p", { class: "soft" }, t))), el("buttons foot", btn("Cancel", end(false), "word"), other && btn(other, () => { d.onclose = () => { done(false); instead() }; d.close() }, "word"), btn(yes, end(true), "main"))])
+  d.showModal()
+})
+
+// Places I can invite someone to: the owner, then the one project, of each project I added.
+function placesOf() {
+  const out = []
+  for (const p of view.Projects || []) if (p.Host) for (const x of [`${p.Host}/${p.Owner}`, `${p.Host}/${p.Owner}/${p.Repo}`]) out.includes(x) || out.push(x)
+  return out.sort((x, y) => x.split("/").length - y.split("/").length)
+}
+// A project that was just added has no host until the next look, so it borrows what the suggestion knew.
+const known = p => p.Host ? p : { ...p, ...ui.seen[p.Path], Problem: p.Problem, People: p.People }
+const projectAt = path => (view.Projects || []).find(p => p.Path === path)
+const firmOf = org => (view.Firms || []).find(f => f.Org === org)
+const colleague = (p, f) => (f?.People || []).some(l => l.toLowerCase() === (p.GitHub?.Login || "").toLowerCase())
+// Who can help in a project: those I chose, unless its company keeps its code inside.
+const here = path => { const at = projectAt(path), names = at?.People || []; return (view.People || []).filter(p => names.includes(p.Name) && (!at.Company || at.Friends || colleague(p, firmOf(at.Company)))) }
+
+// Sharing an invitation. Messages, Mail and AirDrop need the Mac app; a browser can only copy.
+const GET = () => view.Cloud?.Dashboard ? new URL("/get", view.Cloud.Dashboard).href : "https://herdctrl.com/get"
+const ways = native ? [["messages", "Messages"], ["mail", "Mail"], ["airdrop", "AirDrop"], ["copy", "Copy link"]] : [["copy", "Copy link"]]
+async function copy(text) {
+  if (native) { native.postMessage({ do: "copy", text }); return true }
+  try { await navigator.clipboard.writeText(text); return true } catch { return false }
+}
+async function share(link, label, place, via, id) {
+  const who = label || "them"
+  if (via === "copy") {
+    const ok = await copy(link)
+    ui.shared = { id, link, text: ok ? `Copied. Paste it to ${who}.` : `Copy this link and paste it to ${who}.` }
+    note(ui.shared.text)
+  } else {
+    native.postMessage({ do: "share", via, link, subject: "Work together in herdctrl", text: `Join me in herdctrl, to work together in ${place}. Install it from ${GET()}, then open this link on your computer:\n${link}` })
+    ui.shared = { id, link, text: `Sent with ${{ messages: "Messages", mail: "Mail", airdrop: "AirDrop" }[via]}. It works once, for 7 days.` }
+  }
+  render()
+}
+async function invite(place, label, via) {
+  const got = await order({ Do: "invite", Place: place, Label: label })
+  if (!got) return false
+  await share(got.Link, label.trim(), place, via, got.Invites[0].ID)
+  return true
+}
+async function sendAgain(i, via) {
+  const got = await order({ Do: "invite link", ID: i.ID })
+  if (got) await share(got.Link, i.Label, i.Place, via, i.ID)
+}
+const wayButtons = go => ways.map(([via, text]) => small(text, () => go(via)))
+
+// An invitation that was pasted, or opened as a herdctrl:// link. The Mac app calls this.
+async function herdctrlJoin(link) {
+  store("setup", ui.setup = "0")
+  set({ tab: "people", page: null, joining: { link } })
+  try { ui.joining = { link, data: await call("/do", { Do: "preview join", Link: link }) } }
+  catch (e) { ui.joining = { link, problem: wordsOf(e) } }
+  render()
+}
+window.herdctrlJoin = herdctrlJoin
+// A folder chosen in the Mac app's own picker.
+window.herdctrlFolder = path => order({ Do: "add project", Path: path }).then(added)
+// After a project is added, an invitation that waited for its checkout is read again.
+function added(got) { if (!got) return; loadSuggest(); if (ui.joining) herdctrlJoin(ui.joining.link) }
+
+async function loadSuggest() { ui.finding = true; try { ui.suggest = await call("/do", { Do: "suggest" }) || []; for (const p of ui.suggest) ui.seen[p.Path] = p } catch (e) { ui.suggest = []; wrong(e) } ui.finding = false; render() }
+async function loadTeams() {
+  try { const got = await call("/do", { Do: "teams" }) || []; if (JSON.stringify(got) !== JSON.stringify(ui.teams)) { ui.teams = got; render() } } catch (e) { ui.teams ??= []; wrong(e) }
+}
+const teamsShown = () => ui.setup === "1" ? ui.step === 4 : ui.sheet?.kind === "invite"
+
+// Signing in goes on in the browser, and nothing of mine is put on GitHub.
+function signIn() {
+  const s = view.SigningIn, start = async () => { ui.entering = true; await order({ Do: "sign in" }) }
+  if (s?.URL) return col(12, h("p", { role: "status" }, "Finish it in your browser. This page goes on by itself. If you cancelled it there, start over."), h("div", {}, link("Open it again", s.URL), btn("Start over", start, "word", { style: "margin-left:8px" })))
+  return col(12, h("div", {}, btn("Continue with GitHub", start, "main large", { sign: "github-logo" })), s?.Problem && h("p", { class: "bad small", role: "alert" }, `${sentence(s.Problem)} Press it to try again.`))
+}
+// This computer waits for the yes of another one of mine, and then goes on by itself. One code is for one question.
+function joinScreen() {
+  const j = view.Joining
+  const anew = async () => await sure("Go on without your other computer?", "It is signed out, and this one takes its place. The people you work with have to connect with you again.\n\nIf someone else has it, tell them now. Until then it can still work with them.", "Go on without it") && order({ Do: "start anew" })
+  return h("main", { class: "first", key: "join" }, h("h1", {}, "You have herdctrl on another computer"),
+    h("p", { class: "soft", style: "font-size:17px;margin-top:-12px;max-width:460px" }, j.Asking || !j.Problem ? "Type this code in herdctrl there. Your people and rules then come here by themselves." : sentence(j.Problem)),
+    j.Code ? h("p", { class: "joins", key: "code", "aria-label": `Your code is ${j.Code.split("").join(" ")}` }, j.Code.replaceAll("-", " ")) : j.Asking ? h("p", { class: "joins", key: "code", role: "status", "aria-label": "Making a code" }, blank("5em", 56)) : h("div", { key: "again" }, btn("New code", () => order({ Do: "ask again" }), "main large")),
+    j.Code && soft(j.Problem ? sentence(j.Problem) : "Waiting for your other computer. The code lasts 10 minutes."),
+    h("div", { class: "buttons foot" }, btn("I don’t have it any more", anew, "word"), btn("Not now", () => set({ joinLater: true }), "word")))
+}
+// Another computer asks to be one of mine.
+function newcomer() {
+  const n = view.Newcomer
+  if (!n) return null
+  const yes = async () => { if (ui.theirCode.trim() && await order({ Do: "approve computer", ID: n.ID, Note: ui.theirCode })) ui.theirCode = "" }
+  return h("section", { class: "panel card", key: "newcomer-" + n.ID, "aria-label": "A new computer" }, line(h("span", { class: "tile round", style: "width:44px;height:44px" }, icon("laptop", 24)), h("h2", {}, `A new ${n.System === "Mac" ? "Mac" : n.System ? n.System + " computer" : "computer"} wants to join`)),
+    h("p", { class: "soft" }, "If it is yours, type the code that it shows. It then has your people and rules, and can help them too."),
+    field("The code on that computer", { id: "their-code", tall: true, maxlength: 20, value: ui.theirCode, autocapitalize: "characters", oninput: e => ui.theirCode = e.target.value, onkeydown: enter(yes) }),
+    el("buttons", btn("It’s not me", async () => { if (await order({ Do: "refuse computer", ID: n.ID })) ui.theirCode = "" }, "word"), btn("Approve", yes, "main")))
+}
+const maybe = p => (view.People || []).filter(q => q.Key !== p.Key && (p.Same || []).includes(q.Key)) // Those who came later and may be this person.
+const apart = () => (view.People || []).filter(p => p.Again && !maybe(p).length).map(p => p.Name) // Nothing goes between us until we connect again.
+const orMany = names => names.length > 3 ? `${names.length} people` : list(names)
+const otherComputers = () => (view.Computers || []).filter(c => !c.This)
+// After the sign-in, the first start goes on, and the people in my projects are known.
+function arrived() {
+  if (!ui.entering || !view.SignedIn) return
+  ui.entering = false
+  ui.teams = null
+  if (ui.setup === "1" && ui.step === 0) step(1)
+  if (teamsShown()) loadTeams()
+}
+
+// Who else can push to my projects, by owner. An invitation goes through the projects themselves.
+function teamList() {
+  const places = placesOf()
+  if (!view.SignedIn) return places.some(p => p.startsWith("github.com/")) ? signIn() : null
+  if (!ui.teams) { ui.teams = []; loadTeams() }
+  const repos = l => list(l.map(p => p.Repo))
+  const text = loginIn(ui.login), all = (ui.teams || []).flatMap(t => t.People || [])
+  const teams = !text ? ui.teams || [] : (ui.teams || []).map(t => ({ ...t, People: (t.People || []).filter(m => fits(text, m)) })).filter(t => t.People.length)
+  const rest = text ? ui.hits.list.filter(f => !all.some(m => m.Login === f.Login) && (ui.hits.text === text || fits(text, f))) : []
+  const arrows = e => {
+    const d = { ArrowDown: 1, ArrowUp: -1 }[e.key], stops = [$("who"), ...invitable()], i = stops.indexOf(document.activeElement)
+    if (d && i >= 0) { e.preventDefault(); stops[Math.min(Math.max(i + d, 0), stops.length - 1)].focus() }
+  }
+  return h("div", { class: "col", style: "--gap:24px", key: "byname", onkeydown: arrows },
+    field("Their GitHub name", { id: "who", tall: true, value: ui.login, autocapitalize: "none", oninput: e => { ui.login = e.target.value; ui.access = ui.enter = ""; findPeople(); render() }, onkeydown: enter(byName) }, "magnifying-glass", small("Invite", byName, "", { "aria-label": "Invite by GitHub name" })),
+    teams.map(t => {
+      const all = t.People || [], shown = text || ui.all["team" + t.Owner] ? all : all.slice(0, 6)
+      return h("section", { class: "col", style: "--gap:16px", key: "t" + t.Owner, "aria-label": t.Owner },
+        h("h3", {}, `${t.Owner.split("/").slice(1).join("/")}: ${few(t.Projects, 3)}`),
+        !all.length ? soft(t.NoGh ? "To see who works here, herdctrl needs GitHub’s own gh. Run gh auth login in a terminal, or make a link for them." : t.Unknown ? "GitHub didn’t say who works here. Try again in a minute." : t.Owner.startsWith("github.com/") ? "Just you. Nobody else can push here." : "Not on GitHub. Invite people here with a link.") : shown.map(m => {
+          const is = s => m.Projects.filter(p => p.State === s), fresh = is(""), asked = is("asked"), together = is("together")
+          const asksMe = (view.Asks || []).some(a => a.GitHub === m.Login && a.Place.startsWith(t.Owner + "/"))
+          const open = (view.Invites || []).filter(i => i.GitHub === m.Login && i.State === "open" && i.Place.startsWith(t.Owner + "/"))
+          const about = asksMe ? "Invited you" : asked.length ? `Invited to ${repos(asked)}. It shows in their herdctrl.` : !together.length ? `You both work on ${repos(fresh)}` : fresh.length ? `Together in ${repos(together)}. Also works on ${repos(fresh)}.` : `Together in ${repos(together)}`
+          return h("div", { class: "line mate", key: t.Owner + m.Login }, h("img", { class: "face", src: paint(m.Login), alt: "" }), two(m.Name, about),
+            asksMe ? null : fresh.length ? small(together.length ? "Add" : "Invite", () => askFor(m.Login, t.Owner), "invites")
+              : asked.length ? small("Cancel", async () => { for (const i of open) await order({ Do: "cancel invite", ID: i.ID }); loadTeams() }, "word")
+              : h("span", { class: "good", role: "img", "aria-label": "Connected" }, icon("check", 20)))
+        }), showAll("team" + t.Owner, shown, all))
+    }),
+    rest.length > 0 && h("section", { class: "col", style: "--gap:16px", key: "github", "aria-label": "Others on GitHub" }, h("h3", {}, teams.length ? "Others on GitHub" : "On GitHub"), rest.map(outsider)),
+    text && h("p", { class: "soft small", key: "finding", role: "status" }, ui.hits.text !== text && text.length > 1 ? "Looking on GitHub…" : ui.hits.problem ? sentence(ui.hits.problem) : !teams.length && !rest.length ? text.length < 2 ? "Type one more letter." : "Nobody found on GitHub. Check the spelling, or make a link for them." : ""))
+}
+// What people paste as a GitHub name: @ana, or the address of a profile.
+const loginIn = text => text.trim().replace(/^(https?:\/\/)?(www\.)?github\.com\//i, "").replace(/^@/, "").replace(/\/.*$/, "")
+const plainText = text => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase()
+const fits = (text, m) => plainText(text).split(/\s+/).every(w => plainText(m.Name + " " + m.Login).includes(w))
+const invitable = () => [...document.querySelectorAll(".mate .btn.invites")]
+// Enter waits for GitHub's answer, then invites the exact GitHub name. For a part of a name, or a stranger's name that
+// someone I know fits too, it only goes to the first person found, and Enter there invites.
+function byName() {
+  const text = loginIn(ui.login), is = m => m.Login.toLowerCase() === text.toLowerCase()
+  if (!text) return
+  const mine = (ui.teams || []).flatMap(t => t.People || []).filter(m => fits(text, m))
+  if (mine.some(is)) return askFor(text)
+  if (text.length > 1 && ui.hits.text !== text) { ui.enter = text; return }
+  const found = text.length > 1 ? ui.hits.list : [], exact = found.find(is), known = mine.length || found.some(f => f.Of)
+  if (exact ? exact.Of || !known : !mine.length && !found.length && !text.includes(" ")) return askFor(text)
+  invitable()[0]?.focus()
+}
+async function askFor(login, place, answered) {
+  const ok = await order({ Do: "ask", Label: login, Place: place }, answered)
+  if (!ok) return false
+  ui.login = ui.access = ""
+  if ($("who")) $("who").value = "" // The page never changes a field that is in use.
+  render()
+  loadTeams()
+  return true
+}
+// The people in my projects are already here. The others come from GitHub, once the typing stops for a moment.
+let findTimer
+function findPeople() {
+  clearTimeout(findTimer)
+  const text = loginIn(ui.login)
+  if (text.length < 2 || text === ui.hits.text) return
+  findTimer = setTimeout(async () => {
+    let list = [], problem = ""
+    try { list = await call("/do", { Do: "find people", Label: text }) || [] } catch (e) { problem = wordsOf(e) }
+    if (loginIn(ui.login) !== text) return
+    const pressed = ui.enter === text && $("who")
+    set({ hits: { text, list, problem }, enter: "" })
+    if (pressed) byName()
+  }, 250)
+}
+// Someone that GitHub did not name for my projects. herdctrl gives no access, so after a no it shows where to give it.
+function outsider(f) {
+  const repos = [...new Set((view.Projects || []).filter(p => p.Host === "github.com").map(p => `${p.Owner}/${p.Repo}`))]
+  const about = [f.Name === f.Login ? "" : f.Login, f.Of === "following" ? "You follow them" : f.Of && `In ${f.Of}`].filter(Boolean).join(". ")
+  return h("div", { class: "line mate", key: "g" + f.Login }, h("img", { class: "face", src: paint(f.Login), alt: "" }), h("span", { class: "grow" }, h("span", { class: "name" }, f.Name), h("span", { class: "note" }, about),
+    ui.access === f.Login && h("span", { class: "note", role: "status" }, "They can’t push to your projects yet. Give them access on GitHub, and press Invite again once they accept: ", repos.slice(0, 8).map((r, i) => [i ? ", " : "", h("a", { class: "word-link", href: `https://github.com/${r}/settings/access`, target: "_blank", rel: "noreferrer" }, r)]), ".")),
+    small("Invite", () => askFor(f.Login, "", e => e?.kind === "no access" && set({ access: f.Login })), "invites"))
+}
+// Someone who has no herdctrl yet cannot see an invitation, so this is a short message to send them.
+function tellThem() {
+  const open = (view.Invites || []).filter(i => i.GitHub && i.State === "open")
+  if (!open.length) return null
+  const names = [...new Set(open.map(i => i.Label.split(" ")[0]))], projects = [...new Set(open.map(i => i.Place.split("/").slice(1).join("/")))]
+  return h("div", { class: "line", key: "tell" }, h("p", { class: "soft small grow" }, `${list(names)} ${names.length > 1 ? "have" : "has"} no herdctrl yet?`), small("Copy a message", async () => {
+    const text = `I use herdctrl, so our coding agents can finish each other’s work. Install it from ${GET()}, continue with GitHub and pick ${list(projects)}. My invitation is already there.`
+    note(await copy(text) ? "Copied. Paste it in your chat." : text)
+  }))
+}
+// People who invited me to a project.
+function offers() {
+  const people = new Map()
+  for (const a of view.Asks || []) if (!ui.dismissed.includes("ask-" + a.ID)) people.set(a.By, [...(people.get(a.By) || []), a])
+  return [...people.values()].map(asks => h("section", { class: "panel card", key: "ask-" + asks[0].By, "aria-label": `Invitation from ${asks[0].Name}` },
+    line(h("img", { class: "face", style: "--size:44px", src: paint(asks[0].GitHub || asks[0].Name), alt: "" }), h("h2", {}, `${asks[0].Name} wants to work with you`)),
+    col(4, h("p", {}, `In ${list(asks.map(a => a.Place.split("/").slice(1).join("/")))}. You always decide whether to take a task.`), soft(`GitHub confirms that this is ${asks[0].GitHub}.`)),
+    el("buttons", btn("Not now", async () => { for (const a of asks) { ui.dismissed.push("ask-" + a.ID); await order({ Do: "ignore ask", ID: a.ID }) } store("dismissed", ui.dismissed); render() }, "word"),
+      btn("Accept", async () => { for (const a of asks) if (!await order({ Do: "join", Link: a.Link })) break; if (view.SignedIn) loadTeams() }, "main"))))
+}
+function joining() {
+  const j = ui.joining, close = () => set({ joining: null })
+  if (!j) return null
+  if (!j.data) return h("section", { class: "panel card", key: "joining", "aria-label": "Invitation" }, line(face("+", 44), h("h2", {}, j.problem ? "This invitation does not work" : "Reading the invitation…")),
+    j.problem && h("p", { class: "soft" }, `${sentence(j.problem)} Ask them for a new link.`), j.problem && el("buttons", btn("Close", close)))
+  const d = j.data
+  return h("section", { class: "panel card", key: "joining", "aria-label": "Invitation" }, line(face(d.Name, 44), h("h2", {}, `${d.Name} invited you`)),
+    col(6, h("p", {}, `To work together in ${d.Place}. You send each other tasks only in projects there.`),
+      soft(d.GitHub ? `GitHub confirms that this is ${d.GitHub}. ` : "", !(d.GitHub && view.SignedIn) && ["Your code is ", h("span", { class: "fp" }, d.Code), `. ${d.Name} will see it. Check it with them.`]),
+      d.Checkout ? h("p", { class: "soft small", title: d.Checkout }, `Your copy: ${short(d.Checkout)}`) : soft(`You have no copy of ${d.Project} here that you can push to. Clone it if you have none, then add its folder.`)),
+    !d.Checkout && command(`git clone ${d.Remote}`), !d.Checkout && folderField(),
+    el("buttons", btn("Not now", close, "word"), d.Checkout ? btn("Accept", async () => { if (await order({ Do: "join", Link: j.link })) close() }, "main") : btn("Add its folder…", addFolder, "main")))
+}
+const joined = () => (view.Invites || []).filter((i, n, all) => i.State === "used" && i.Code && !ui.dismissed.includes("joined-" + i.Code) && all.findIndex(x => x.State === "used" && x.Code === i.Code) === n).map(i => h("section", { class: "panel card", key: "joined-" + i.ID, "aria-label": `${i.Joined} joined` },
+  line(face(i.Joined, 44), h("h2", {}, `${i.Joined} joined`)),
+  h("p", { class: "soft" }, i.Confirmed ? `GitHub confirms that this is ${i.Confirmed}. ${i.GitHub ? "You can now finish each other’s tasks." : "If you did not invite them, remove them."}` : ["Their code is ", h("span", { class: "fp" }, i.Code), `. Check it with them. If ${i.Joined} sees another code, someone else answered: remove ${i.Joined} and invite them again.`]),
+  el("buttons", btn(i.Confirmed ? "Done" : "I checked it", () => { ui.dismissed.push("joined-" + i.Code); store("dismissed", ui.dismissed); render() }, "main"))))
+
+function addFolder() {
+  if (native) return native.postMessage({ do: "folder" })
+  set({ folder: !ui.folder })
+  requestAnimationFrame(() => document.querySelector("[aria-label='Full path of the folder']")?.focus())
+}
+function folderField() {
+  if (!ui.folder) return null
+  const add = async () => { const input = document.querySelector("[aria-label='Full path of the folder']"); const got = input.value.trim() && await order({ Do: "add project", Path: input.value.trim() }); if (got) { input.value = ""; ui.folder = false; added(got) } }
+  return h("div", { key: "folder" }, field("Full path of the folder", { onkeydown: enter(add) }, null, small("Add", add)))
+}
+
+// The sheet shows exactly what travels, and then asks. A person's own text can hold headings too, so only those that
+// herdctrl writes count.
+const HEADING = /^#{2,3} (Goal|First request|Later request|Request still waiting, the agent never saw it|Context|Note from the sender|Summary of the earlier work|Where it stopped|Agent message|Last actions|Files changed|Files left out)$/
+function sections(md) {
+  const out = []
+  let cur = null
+  for (const line of (md || "").split("\n")) {
+    const m = HEADING.exec(line)
+    if (m) out.push(cur = { name: m[1], lines: [] }); else if (cur) cur.lines.push(line)
+  }
+  return out.map(s => ({ name: s.name, text: s.lines.join("\n").trim() }))
+}
+const SHOWN = 4000, long = patch => patch.split("\n").length > SHOWN
+function coloured(patch, command) {
+  const lines = patch.split("\n")
+  return h("pre", {}, lines.slice(0, SHOWN).map(l => h("span", { class: /^(\+\+\+|---|diff|index|@@|new|deleted)/.test(l) ? "h" : l[0] === "+" ? "a" : l[0] === "-" ? "d" : "" }, l + "\n")),
+    long(patch) ? `The rest is not shown here. Run ${command} in your checkout to read all of it.` : "")
+}
+// Each file is "added<tab>removed<tab>path", as git counts lines. A binary file has dashes for both.
+function fileList(list, s) {
+  const all = list.map(f => { const [add, del, ...path] = f.split("\t"); return { add, del, path: path.join("\t") } })
+  const shown = s.allFiles ? all : all.slice(0, 12)
+  return [col(4, shown.map(f => el("file", h("span", {}, f.path), h("span", {}, f.add === "-" ? "binary" : `+${f.add} −${f.del}`)))),
+    all.length > shown.length && more(`Show all ${all.length}`, () => { s.allFiles = true; render() })]
+}
+// A command to read and copy, never to run from here.
+const command = text => row(8, h("p", { class: "code" }, text), small("Copy", async () => note(await copy(text) ? "Copied." : "Select it and copy it.")))
+function showSheet() {
+  render()
+  const d = $("sheet")
+  if (!d.open) d.showModal()
+}
+function open(kind, about = {}) {
+  if (kind === "choose") loadSuggest()
+  ui.sheet = { kind, ...about }
+  showSheet()
+  if (kind === "invite" && view.SignedIn) loadTeams()
+}
+function openTask(kind, item, who) {
+  const helpers = kind === "mine" ? here(item.Project) : []
+  open(kind, { item, who: who || helpers[0]?.Name, note: "", include: [], data: null, problem: "", detail: null })
+  loadSheet()
+}
+async function loadSheet() {
+  const s = ui.sheet, t = s.item
+  const ask = { theirs: { Do: "show", ID: t.ID, Project: t.Project }, result: { Do: "show", Mine: true, ID: t.ID, Project: t.Project },
+    mine: { Do: "preview", Project: t.Project, Session: t.Session, Person: s.who, Note: s.note, Include: s.include } }[s.kind]
+  try { s.data = await call("/do", ask); s.problem = "" } catch (e) { s.problem = wordsOf(e) }
+  if (ui.sheet === s) render()
+}
+function closeSheet() {
+  const s = ui.sheet
+  ui.sheet = null
+  $("sheet").close()
+  if (s?.kind === "adding" && view.Adding) order({ Do: "stop adding" })
+  render()
+}
+$("sheet").addEventListener("cancel", e => { e.preventDefault(); closeSheet() })
+$("sheet").addEventListener("click", e => { if (e.target === e.currentTarget && e.detail) { const r = e.target.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) closeSheet() } })
+const headOf = (picture, title) => h("div", { class: "top", key: "top" }, picture, h("h2", { id: "sheet-title" }, title), h("button", { type: "button", class: "x", "aria-label": "Close", onclick: closeSheet }, icon("x", 18)))
+const foot = (...kids) => h("div", { class: "buttons foot", key: "foot" }, kids)
+const point = (sign, text) => row(14, h("span", { class: "soft" }, icon(sign, 22)), h("p", { class: "grow", style: "font-size:16px" }, text))
+
+function sheet() {
+  const s = ui.sheet
+  if (!s) return []
+  if (plain[s.kind]) return plain[s.kind](s)
+  const t = s.item, d = s.data, all = sections(d?.Message), get = name => all.filter(x => x.name === name)
+  const part = (name, ...body) => h("div", { key: "p" + name }, h("h3", {}, name), body)
+  const text = value => h("p", { class: "text" }, value), items = list => col(8, list.map(x => point("caret-right", x)))
+  let title = t.Title, who = t.Person, parts = [], about = "", action = null
+  if (s.kind === "result") {
+    // With someone who still has it, this is what was saved so far.
+    const open = ["taken", "asking", "declined"].includes(t.State)
+    const kept = t.State === "kept", risky = d?.Risky || [], apart = risky.length > 0 || d?.Doubt, branch = "herdctrl-result/" + t.ID
+    title = kept ? `${t.Person}’s result is on a branch` : open || t.Saved ? `What ${t.Person} has done so far` : `${t.Person} finished it`
+    parts = [d?.Doubt && h("div", { key: "pdoubt" }, h("h3", { class: "bad" }, `Ask ${t.Person} first`), text(d.Doubt)),
+      risky.length > 0 && h("div", { key: "prisky" }, h("h3", { class: "bad" }, "Files that can run programs"),
+        text(`These can make your computer run programs by themselves, for example when your agent or editor opens the project. ${kept ? "Read them before you use any of it." : `So the result goes on the branch ${branch}, and your files stay as they are.`}`),
+        items(risky)),
+      kept && part("Where it is", text(`On the branch ${branch}. Your files did not change${apart ? "" : ", because some of them changed since you sent it"}.`), command(`git show ${branch}`)),
+      d?.Summary && part("What they understood", text(cut(d.Summary, 900))), d && part("What changed", text(cut(d.Note || "The agent wrote no return note.", 1500))),
+      d?.Withheld?.length > 0 && part("Stayed with them", items(d.Withheld.map(w => `${w.Path}: ${w.Reason}`))),
+      d?.Files?.length > 0 && part("Files it changes", fileList(d.Files, s), long(d.Patch) && soft("The code runs past 4,000 lines, so this page shows only the start."))]
+    const bring = text => btn(text, async () => { if (await order({ Do: "back", ID: t.ID, Project: t.Project, Seen: d?.Seen })) closeSheet(); else if (open) openTask("result", t) }, "main") // More may be saved by now.
+    if (kept) {
+      about = apart ? "Look at it with git show, then take what you want by hand." : "Once your files are as you sent them, it can go in."
+      action = !apart && bring("Put it in my files")
+    } else {
+      about = apart ? "Your files stay as they are. It goes on a branch." : "Nothing changes in your files until you say so."
+      action = bring(open ? "Take it back with this" : apart ? "Put it on a branch" : "Put it in my files")
+      if (open) about = `This ends the task for ${t.Person} and stops their agent. ` + (apart ? "Your files stay as they are. It goes on a branch." : "Then it goes into your files.")
+    }
+  } else {
+    const their = s.kind === "theirs", first = get("First request")[0], from = get("Note from the sender")[0], stop = get("Agent message").at(-1)
+    parts = [d?.Odd && h("div", { key: "podd" }, h("h3", { class: "bad" }, their ? "Look at this first" : "They may say no to this"), text(d.Odd)), first && part(their ? `What ${t.Person} wants` : "What you want", text(cut(first.text, 900))),
+      their && from && part(`Note from ${t.Person}`, text(from.text)),
+      stop && part("Where it stopped", text(cut(stop.text, 700))),
+      d?.Files?.length > 0 && part(their ? "Files that come with it" : "Files that go", fileList(d.Files, s))]
+    if (their) {
+      about = `Runs on your ${A(t.Agent)} and stops at ${num(t.Left)}% of your week. While it runs, what is done goes to ${t.Person}, sealed.`
+      action = btn("Take it", async () => { if (await order({ Do: "take", ID: t.ID, Project: t.Project, Seen: d?.Seen })) closeSheet() }, "main")
+    } else {
+      who = "you"
+      const withheld = d?.Withheld || [], helpers = here(t.Project)
+      parts.push(part("Your note", field("The goal, or what to watch out for", { "aria-label": "Note for them", value: s.note, onchange: e => { s.note = e.target.value; loadSheet() } })),
+        withheld.length > 0 && part("Stays here", col(8, withheld.map(w => line(h("span", { class: "soft" }, icon("lock-simple", 22)), w.Path, sentence(w.Reason),
+          !s.include.includes(w.Path) && small("Send it too", async () => { if (await sure(`Send ${w.Path} too?`, "Check first that it holds nothing secret.", "Send it too")) { s.include.push(w.Path); loadSheet() } }))))),
+        helpers.length > 0 && part("Who finishes it", h("div", { class: "chips", role: "group", "aria-label": "Who finishes it" }, helpers.map(p => chip(p.Name, s.who === p.Name, () => { if (s.who !== p.Name) { s.who = p.Name; s.data = null; render(); loadSheet() } }, face(p.Name, 26))))))
+      about = withheld.length ? "Files that look like secrets stay here." : "This is exactly what goes."
+      action = btn("Send to " + s.who, async () => { if (await order({ Do: "pass", ID: d.ID, Project: t.Project, Session: t.Session, Person: s.who, Note: s.note, Include: s.include })) closeSheet() }, "main", { disabled: !d })
+    }
+  }
+  const detail = (id, name) => h("button", { type: "button", class: "more", "aria-expanded": String(s.detail === id), onclick: () => { s.detail = s.detail === id ? null : id; render() } }, name)
+  const count = d?.Files?.length
+  return [headOf(face(who, 44), title),
+    s.problem ? h("p", { class: "bad", key: "problem", role: "alert" }, `${sentence(s.problem)} Nothing was sent or changed.`) : !d ? h("p", { class: "soft", key: "reading" }, "Reading it…") : [
+      parts,
+      h("div", { key: "details" }, row(20, detail("message", "Full message"), count > 0 && detail("code", `Code, ${count} file${count > 1 ? "s" : ""}`)),
+        s.detail && (s.detail === "code" ? coloured(d.Patch, { result: "herdctrl back", theirs: "herdctrl take", mine: "herdctrl pass" }[s.kind]) : h("pre", {}, d.Message || "")))],
+    foot(d && action && h("p", { class: "soft small" }, about), d && action ? btn("Cancel", closeSheet, "word") : btn("Close", closeSheet), d && action)]
+}
+
+// What each state of a task means: a headline, what happens next, the actions with the main one last, and who holds it.
+const giveBack = (q, title) => async () => await sure(title, `${q.Person} can then ask someone else. Your copy stays here.`, "Give it back") && order({ Do: "decline", ID: q.ID, Project: q.Project })
+function request(q) {
+  const P = q.Person, base = { key: "q" + q.ID, task: q.Title, project: q.Project, icon: P, left: P, right: "you", there: q.Agent }
+  const decline = text => btn(text, () => order({ Do: "decline", ID: q.ID, Project: q.Project }), "word")
+  return {
+    new: { ...base, urgent: true, title: `${P} ran out`, note: q.Odd ? `Look closely before you help. ${q.Note}` : `Up to ${num(q.Left)}% of your ${A(q.Agent)}.${q.Note ? ` It did not start by itself: ${sentence(q.Note)}` : ""}`,
+      buttons: [decline("Not now"), !q.Odd && btn(`Always help ${P}`, () => always([P])), btn(q.Odd ? "Look" : "Help", () => openTask("theirs", q), "main")] },
+    taken: { ...base, track: true, moves: true, title: q.Elsewhere ? `Another computer of yours helps ${P}` : `You are helping ${P}`, note: q.Odd ? `It waits for you to look. ${q.Note}` : `${num(q.Used)}% of your ${A(q.Agent)} week so far`,
+      buttons: [btn("Give it back", giveBack(q, `Give it back to ${P}?`)), btn(q.Elsewhere ? "Go on here" : "Open again", () => order({ Do: "take", ID: q.ID, Project: q.Project }), q.Elsewhere ? "" : "main")] },
+    running: { ...base, track: true, moves: true, title: `Your ${A(q.Agent)} helps ${P}`, note: `It runs in a separate copy without network. ${num(q.Used)}% of your week so far.`,
+      buttons: [btn("Stop", giveBack(q, "Stop it and give it back?"))] },
+    asking: { ...base, title: `Waiting for ${P}`, note: `Its agent asked: ${cut(q.Note, 200)}`, buttons: [decline("Give it back")] },
+    sent: { ...base, done: true, title: `Back with ${P}`, brief: q.Half ? `What was done went back to ${P}` : `You finished it for ${P}`, note: `${q.Half ? "It is not finished. It took" : "You finished it with"} ${num(q.Used)}% of your week`, buttons: [btn("Open", () => openTask("theirs", q))] },
+  }[q.State]
+}
+// Why a plan is next, or why it is not, in one line.
+const useOf = t => (projectAt(t.Project)?.Uses || []).find(u => u.Agent === t.Next && !u.No)
+const owns = w => w && !w.endsWith("s") ? w + "’s" : w + "’"
+// Why this account and no other, in a sentence.
+function whyThis(t) {
+  const p = projectAt(t.Project), at = base(t.Project), pays = called(mineOf(t.Next)?.Org)
+  if (p.Company) return isWork(t.Next) ? `${at} is ${owns(called(p.Company))} project, so ${owns(called(p.Company))} account does it.` : `${called(p.Company)} lets your own accounts work on ${at}.`
+  return isWork(t.Next) ? `${pays} lets this account help in your own projects.` : `${at} is your own project, so your own accounts go first.`
+}
+function own(t) {
+  const helpers = here(t.Project), P = t.Person, gone = reset(t.Resets) ? `${A(t.Agent)} is back at ${when(t.Resets)}.` : ""
+  const passOn = kind => btn(helpers.length === 1 ? `Pass it to ${helpers[0].Name}` : "Pass it on", () => openTask("mine", t), kind)
+  const close = (text = "Done", kind = "main") => btn(text, () => order({ Do: "close", ID: t.ID }), kind)
+  const back = (text = "Stop") => btn(text, async () => (t.State === "asked" || await sure("Take it back?", t.Saved ? "What is saved so far is thrown away. To keep it, choose “See what’s done”." : `What ${P} has done so far stays on their computer.`, "Take it back")) && order({ Do: "withdraw", ID: t.ID }))
+  const soFar = () => t.Saved && btn("See what’s done", () => openTask("result", t))
+  const helpOrInvite = kind => (view.People || []).length ? btn("Choose who can help", () => goProject(t.Project), kind) : btn("Invite someone", () => open("add"), kind)
+  const key = t.ID || "s" + t.Session, waits = key + t.State // under which Wait is remembered
+  const wait = () => btn("Wait", () => { ui.dismissed.push(waits); store("dismissed", ui.dismissed); render() }, "word")
+  const base = { key, task: t.Title, project: t.Project, icon: P && P !== "someone" ? P : { agent: t.Agent }, left: "you", right: P, there: t.Agent, from: t.Agent, urgent: true, no: t.No }
+  const next = { left: { agent: t.Agent }, right: { agent: t.Next }, there: t.Next, icon: { agent: t.Next || t.Agent }, track: true }
+  const reason = t.Next && t.Next !== t.Agent && useOf(t) ? whyThis(t) + " " : ""
+  switch (t.State) {
+    case "stopped": return t.Next
+      ? { ...base, ...next, title: `${A(t.Agent)} ran out`, note: reason + gone, waits, buttons: [wait(), btn(`Go on with ${A(t.Next)}`, () => order({ Do: "next", Project: t.Project, Session: t.Session }), helpers.length ? "" : "main"), helpers.length > 0 && passOn("main")] }
+      : { ...base, title: "You ran out", note: `It’s safe. ${gone}${helpers.length ? "" : " Nobody can help here yet."}`, waits, buttons: [wait(), helpers.length ? passOn("main") : helpOrInvite("main")] }
+    case "next": return { ...base, ...next, moves: true, title: t.Next === t.Agent ? `${A(t.Agent)} is back` : `${A(t.Next)} takes over`, note: t.Next === t.Agent ? "It goes on where it stopped, in your terminal." : `${reason}It goes on in your terminal.`,
+      buttons: [close("Done", "word"), btn("Open", () => order({ Do: "continue", ID: t.ID }), "main")] }
+    case "going": return { ...base, ...next, urgent: false, moves: true, brief: t.Next === t.Agent ? "" : `${A(t.Next)} is finishing it.`, title: t.Next === t.Agent ? `${A(t.Agent)} went on` : `${A(t.Next)} is finishing it`, note: t.Next === t.Agent ? "Its limit has reset, so it goes on in your terminal." : reason + gone, buttons: [close("Done", "")] }
+    case "asked": return { ...base, urgent: false, track: true, at: 12, title: `Asking ${P}`, note: `${P} has not answered yet. ${gone}`, buttons: [back()] }
+    case "taken": return { ...base, urgent: false, track: true, moves: true, title: `${P} is finishing it`, brief: `${P} is on it. ${t.Progress}`, note: t.Progress || gone, buttons: [soFar(), back()] }
+    case "asking": return { ...base, title: `${P}’s agent asks you`, note: cut(t.Note, 240), buttons: [back("Take it back"), soFar(), btn("Answer", () => open("answer", { item: t, text: "" }), "main")] }
+    case "declined": {
+      const others = helpers.filter(p => p.Name !== P)
+      const leave = kind => btn(`Wait for ${A(t.Agent)}`, () => order({ Do: "withdraw", ID: t.ID }), kind)
+      if (t.Odd) return { ...base, icon: "you", title: "Nobody’s agent does this one", note: `${t.Note} Your files are as you left them.`, buttons: [leave("word"), btn("Change it", async () => { if (await order({ Do: "withdraw", ID: t.ID })) openTask("mine", t) }, "main")] }
+      return { ...base, icon: others.length ? P : "you", title: others.length ? `${P} can’t take it now` : "Everyone’s out right now", note: `It’s safe. ${t.Progress ? t.Progress + " " : ""}${gone}`,
+        buttons: others.length ? [leave("word"), soFar(), btn("Ask someone else", async () => { if (await order({ Do: "withdraw", ID: t.ID })) openTask("mine", t, others[0].Name) }, "main")] : [soFar(), btn("Invite someone", () => open("add")), leave("main")] }
+    }
+    case "back": return { ...base, title: t.Saved ? `What ${P} had done is here` : "It’s done", note: `${t.Saved ? "" : P + " finished it. "}Nothing changes in your files until you say so.`, buttons: [btn("See changes", () => openTask("result", t), "main")] }
+    case "kept": return { ...base, title: "It’s done, on a branch", note: `Your files did not change. See it with git show herdctrl-result/${t.ID}.`,
+      buttons: [close("Done", "word"), btn("See changes", () => openTask("result", t)), btn("Continue", () => order({ Do: "continue", ID: t.ID }), "main")] }
+    case "applied": return { ...base, urgent: t.Ready, done: !t.Ready, brief: `${t.Saved ? "It is not finished. " : P && P !== "someone" ? P + " finished it. " : ""}It’s in your files.`, title: t.Saved ? `What ${P} had done is here` : "It’s done", note: t.Ready ? "It’s on your computer, in your files." : `It’s in your files. Your chat ${view.Settings.WhenReset === "continue" ? "goes on by itself" : "can go on"} when ${A(t.Agent)} is back at ${when(t.Resets)}.`,
+      buttons: [close("Done", t.Ready ? "word" : ""), t.Ready && btn(`Continue in ${NAMES[agentOf(t.Agent)] || "your agent"}`, () => order({ Do: "continue", ID: t.ID }), "main")] }
+  }
+}
+const isWork = id => mineOf(id)?.Kind === "work"
+const notThis = u => isWork(u.Agent) ? `Not ${A(u.Agent)}` : `Not your ${A(u.Agent)}`
+const blocked = no => h("div", { class: "line", key: "no" }, h("span", { class: "soft" }, icon("lock-simple", 18)), h("p", { class: "soft small grow" }, `${notThis(no.No)}. ${sentence(no.No.Why)}`), small("Why?", () => mineOf(no.No.Agent)?.Said && !no.No.By ? open("account", { id: no.No.Agent }) : open("blocked", { item: no }), "word"))
+function card(f) {
+  const kids = f.buttons.filter(Boolean), inside = (view.Projects || []).length > 1 && !f.note.includes(base(f.project)) ? `In ${base(f.project)}. ` : ""
+  const no = f.no && f.no.Why && { No: f.no, Project: f.project, Next: f.there }
+  return h("section", { class: "panel card", key: "card", "aria-label": f.title, "aria-live": "polite" },
+    f.track ? [h("div", { class: "row", style: "--gap:14px", key: "track", "aria-hidden": "true" }, face(f.left, 44), h("span", { class: "track" + (f.moves ? " moves" : "") }, h("i", { style: `width:${f.at || 100}%;background:var(--${agentOf(f.there) || "codex"})` })), face(f.right || "+", 44)),
+        h("div", { class: "col", style: "--gap:6px", key: "words" }, h("h2", {}, f.title), h("p", { class: "soft", style: "font-size:17px" }, f.task))]
+      : [row(14, face(f.icon, 44), h("h2", { class: "grow" }, f.title)), h("div", { class: "col", style: "--gap:4px", key: "words" }, h("p", { class: "strong", style: "font-size:17px" }, f.task), h("p", { class: "soft" }, inside + f.note))],
+    no && blocked(no),
+    h("div", { class: "buttons", key: "do" }, f.track && h("p", { class: "soft small", style: "flex:1 1 260px" }, inside + f.note), kids))
+}
+
+// Where something comes in a moment, in its size, so that nothing moves when it is there.
+const blank = (width, height) => h("span", { class: "blank", style: `width:${typeof width === "number" ? width + "px" : width};height:${height}px`, "aria-hidden": "true" })
+// What there is to say about a plan now, in one word, and how the page says it.
+const stateOf = a => a.Looking ? "looking" : a.Out ? "out" : a.Said ? "rests" : a.Problem ? "problem" : a.Quiet ? "quiet" : "left"
+const saidOf = a => ({ out: "Signed out", rests: "Rests", problem: agentOf(a.Agent) === "gravity" ? "Not connected" : "Can’t be read", quiet: "Ready" })[stateOf(a)]
+function agentUsage(a) {
+  const id = a.Agent, G = agentOf(id), lends = !onlyMine(id) && a.Kind === "personal", many = (view.Agents || []).filter(x => agentOf(x.Agent) === G).length > 1
+  const title = h("h2", { class: "row", style: "--gap:8px" }, logo(id, 18), many ? A(id) : NAMES[G] || a.Title)
+  const state = stateOf(a), none = h("p", { class: "none" }, saidOf(a))
+  if (state === "looking") return h("div", { key: id, role: "status", "aria-label": `Asking ${NAMES[G]} what is left` }, title, h("p", { class: "big" }, blank(104, 44)), blank("100%", 10), h("p", { class: "soft small", style: "margin-top:12px" }, blank(150, 12)))
+  if (state === "rests") return h("div", { key: id }, title, none, h("p", { class: "soft small", style: "max-width:270px" }, "herdctrl starts nothing on it until you say so."))
+  if (state === "out" || state === "problem") return h("div", { key: id }, title, none,
+    h("p", { class: "soft small", style: "max-width:270px;margin-bottom:16px", title: a.Problem }, state === "out" ? "Run muse login in a terminal, then come back. Everything else works." : G === "gravity" ? "Open Antigravity once, then come back. Everything else works." : `Open ${NAMES[G]} once and update it, then try again. Everything else works.`), small("Try again", () => order({ Do: "look" })))
+  if (state === "quiet") return h("div", { key: id }, title, none, h("p", { class: "soft small", style: "max-width:270px" }, `${NAMES[G]} says how much is left once you use it.${lends ? "" : " Just for you."}`))
+  const left = Math.max(0, Math.round(100 - a.Percent)), lent = (view.People || []).reduce((n, p) => n + (p.Used?.[id] || 0), 0)
+  const setting = ui.draft["lend-" + id] ?? view.Settings.Lend?.[id] ?? 0
+  const lend = lends ? Math.max(0, Math.min(left, Math.round(setting - lent))) : 0, mine = left - lend
+  const five = a.Five >= 100 && new Date(a.FiveResets) > Date.now()
+  const about = five ? `Five-hour limit. Back at ${clock(a.FiveResets)}` : !left ? `Back at ${when(a.Resets)}` : lends ? `${mine}% yours, ${lend}% for others` : a.Kind === "work" ? `For ${owns(called(a.Org))} projects` : a.Kind ? "Just for you" : view.Looking ? "" : "Not used until you say whose it is"
+  const slide = e => { ui.dragging = true; ui.draft["lend-" + id] = Math.max(0, Math.min(100, Math.round(left - Math.min(left, +e.target.value) + lent))); render() }
+  const letGo = async () => {
+    if (!ui.dragging) return
+    ui.dragging = false
+    const n = ui.draft["lend-" + id]
+    if (n !== undefined) await saveSettings(s => ({ Lend: { ...s.Lend, [id]: n } }))
+    delete ui.draft["lend-" + id]
+    render()
+  }
+  return h("div", { key: id, title: reset(a.Resets) ? `Full again ${day(a.Resets)}` : null }, title,
+    h("p", { class: "big", role: "img", "aria-label": `${left}% of your ${A(id)} week left` }, String(left), h("i", {}, "%")),
+    el("share", meter(id, mine, lend), lends && left > 0 && [h("span", { class: "grip", "aria-hidden": "true", style: `left:${mine}%` }),
+      h("input", { type: "range", min: 0, max: 100, step: 1, value: mine, "aria-label": `What you keep of ${A(id)}. The rest is for others`, "aria-valuetext": `You keep ${mine}%, ${lend}% for others`, oninput: slide, onchange: letGo, onpointerup: letGo, onblur: letGo })]),
+    h("p", { class: "soft small", style: "margin-top:12px" }, about))
+}
+
+// What does not work, calmly: what it is, that nothing is lost, and the one thing to do.
+const trouble = (id, picture, title, about, ...then) => h("section", { class: "panel", key: "t-" + id, role: "status" }, el("trouble", typeof picture === "string" ? h("span", { class: "tile round" }, icon(picture, 22)) : picture, el("words", h("h2", {}, title), h("p", { class: "soft", style: "margin-top:4px" }, about)), then))
+const round = id => h("span", { class: "tile round" }, logo(id, 22))
+const goOn = (id, kind = "main") => btn("Go on", () => order({ Do: "go on plan", ID: id }), kind)
+const awayNow = () => !navigator.onLine || view.Away
+// Those of my accounts, which their own page shows too.
+function accountTroubles() {
+  const v = view, all = v.Agents || []
+  return [
+    all.filter(a => a.Out && !byItself(a.Agent)).map(a => trouble("out-" + a.Agent, round(a.Agent), a.Tier ? `${A(a.Agent)} signed you out` : `You’re not signed in to ${NAMES[agentOf(a.Agent)]}`, a.Kind === "work" ? "Sign in again to go on with it. Your chats are safe." : "Sign in again so others can keep helping you.", btn("Sign in", () => signInTo(a.Agent), "main"))),
+    all.filter(a => a.Said && !a.Out).map(a => trouble("rests-" + a.Agent, round(a.Agent), `${A(a.Agent)} rests`, `${a.Said} ${a.Do}`, goOn(a.Agent))),
+    all.filter(a => !v.Looking && !a.Kind && !a.Problem && !a.Said).map(a => trouble("whose-" + a.Agent, round(a.Agent), `Who pays for this ${NAMES[agentOf(a.Agent)]}?`, "herdctrl uses it once you say so.", btn("Answer", () => open("whose", { id: a.Agent }), "main"))),
+  ].flat()
+}
+function troubles() {
+  const v = view, away = awayNow()
+  return [
+    v.Joining && trouble("join", "laptop", "This computer waits for your other one", "Approve it there, and your people come here.", btn("Show the code", () => set({ joinLater: false }), "main")),
+    (v.Before || []).length > 0 && trouble("before", "users-three", `Connect with ${orMany(v.Before)} again`, "Only this computer knew them before it joined your others.", btn("Done", () => order({ Do: "connected again" }), "word"), btn("Invite", () => open("invite"), "main")),
+    (v.People || []).flatMap(p => maybe(p).map(q => trouble(`same-${p.Name}-${q.Name}`, face(p.Name, 44), `Is ${q.Name} the ${p.Name} you know?`, `Ask ${p.Name}, in a chat or a call, whether they have a new computer and just connected with you. Until you answer, no task goes to ${p.Name} or comes from them.`, btn("No, two people", () => order({ Do: "same person", Person: p.Name, Label: q.Name, On: false }), "word"), btn("Yes, the same", () => order({ Do: "same person", Person: p.Name, Label: q.Name, On: true }), "main")))),
+    apart().length > 0 && trouble("apart", "users-three", `Connect with ${orMany(apart())} again`, "Someone has herdctrl on a new computer, you or they. Until then no task goes either way.", btn("Invite", () => open("invite"), "main")),
+    away && (navigator.onLine ? trouble("away", "wifi-slash", "herdctrl.com can’t be reached", "Your agents and projects on this computer go on as always. What goes through herdctrl.com waits, and herdctrl tries again by itself.", copyDetails(v.Details))
+      : trouble("away", "wifi-slash", "You’re offline", "Your projects on this computer stay as they are. Tasks to and from your people wait until you’re back.")),
+    !away && v.Problem && trouble("problem", "warning-circle", "Something needs a look", sentence(v.Problem), copyDetails(v.Details), btn("Try again", () => order({ Do: "look" }))),
+    v.Again && !v.Joining && !v.SigningIn?.Problem && trouble("again", "github-logo", "Sign in once more", v.SigningIn?.URL ? "Finish it in your browser. This page goes on by itself. If you cancelled it there, start over." : "herdctrl needs it to pass tasks to other people. Your people and projects stay.", btn(v.SigningIn?.URL ? "Start over" : "Continue with GitHub", () => order({ Do: "sign in" }), v.SigningIn?.URL ? "word" : "main")),
+    v.SigningIn?.Problem && ui.setup !== "1" && trouble("signin", "github-logo", "You’re not signed in yet", sentence(v.SigningIn.Problem), copyDetails(v.Details), btn("Try again", () => order({ Do: "sign in" }), "main")),
+    accountTroubles(),
+    !away && (v.Projects || []).filter(p => p.Problem).map(p => trouble("project-" + p.Path, "warning-circle", `${p.Name} needs a look`, h("span", { title: p.Problem }, sentence(brief(p.Problem))), btn("Open", () => goProject(p.Path)))),
+  ]
+}
+
+const agentsHere = () => ["claude", "codex", "gravity", "muse"].filter(x => (view.Agents || []).some(a => agentOf(a.Agent) === x))
+const tabs = {
+  now() {
+    const v = view, all = [...(v.Requests || []).map(request), ...(v.Tasks || []).map(own)].filter(Boolean)
+    const waiting = f => !ui.dismissed.includes(f.waits)
+    // What waits for me is large, and so is what goes on while my own agent is out. The rest is a line below.
+    const spent = a => !a || a.Out || a.Percent >= 100 || a.Five >= 100 && new Date(a.FiveResets) > Date.now()
+    const focus = all.find(f => f.urgent && waiting(f)) || all.find(f => !f.done && !f.urgent && waiting(f) && (f.from === undefined || spent(mineOf(f.from))))
+    const rest = all.filter(f => f !== focus), projects = v.Projects || [], people = v.People || []
+    const item = (key, picture, title, about, ...end) => h("div", { class: "line wraps", key }, picture, two(title, about), end)
+    const smaller = f => f.buttons.filter(Boolean).map(b => (b.classList.remove("main"), b.classList.add("small"), b))
+    const wrongs = troubles().flat().filter(Boolean)
+    const today = [
+      !projects.length && item("start-projects", face("+"), "Choose your projects", "herdctrl only looks at the ones you add.", small("Choose", () => open("choose"), "main")),
+      projects.length > 0 && !people.length && item("start-people", face("+"), "Invite a friend", "Then your agents finish each other’s tasks.", small("Invite", () => open("add"), "main")),
+      (v.Alerts || []).filter(a => a.ID.startsWith("joined-")).map(a => item(a.ID, h("span", { class: "tile round good" }, icon("check", 20)), curly(a.Title), curly(a.Body))),
+      v.Update && item("update", h("span", { class: "tile round" }, icon("arrow-down", 20)), `herdctrl ${v.Update.Version} is here`, v.Update.ByHand ? "It can’t update itself in this place, so install it once more." : "It opens again by itself. Your tasks stay.",
+        v.Update.ByHand ? v.Cloud && h("a", { class: "btn small", href: new URL("/app", v.Cloud.Dashboard).href, target: "_blank", rel: "noopener noreferrer" }, "Get it") : small(ui.updating ? "Updating…" : "Update now", update, "", { disabled: !!ui.updating })),
+      rest.map(f => item(f.key, face(f.icon), f.task, f.brief || `${f.title}. ${f.note}`, ...smaller(f))),
+    ].flat().filter(Boolean)
+    return [
+      newcomer(), wrongs.length > 0 && col(14, wrongs), focus && card(focus),
+      agentsHere().length ? h("section", { class: "usage" + (ui.dragging ? " dragging" : ""), "aria-label": "What you have left" }, v.Agents.filter(a => !a.Out || byItself(a.Agent)).map(agentUsage))
+        : h("p", { class: "soft" }, "herdctrl found no agent on this computer. Install Claude Code, Codex, Antigravity or Muse, and sign in."),
+      today.length > 0 && h("section", { class: "col", style: "--gap:20px;margin-top:12px" }, h("h2", {}, "Today"), today),
+      h("p", { class: "soft small" }, v.Looking ? "Looking for tasks…" : focus || rest.length ? "" : "Nothing is waiting. ", reset(v.Checked) ? `Checked at ${clock(v.Checked)}.` : ""),
+    ]
+  },
+  people() {
+    const v = view, people = v.People || [], text = ui.find.people.trim().toLowerCase(), fit = name => name.toLowerCase().includes(text)
+    const firms = v.Firms || [], at = f => people.filter(p => colleague(p, f)), inGroup = g => people.filter(p => (g.People || []).includes(p.Name))
+    const placed = new Set([...firms.flatMap(at), ...groups().flatMap(inGroup)]), friends = people.filter(p => !placed.has(p))
+    const block = (id, who, title, about, members, button) => {
+      const fits = members.filter(p => fit(p.Name)), shown = text || ui.all[id] ? fits : fits.slice(0, 12)
+      if (text && !fits.length && !fit(title)) return null
+      return h("section", { class: "panel", style: "gap:22px", key: id }, line(face(who, 44, true), h("h2", { style: "font-size:19px" }, title), about, button),
+        fits.length > 0 && col(16, shown.map(p => h("button", { type: "button", class: "line", key: "p-" + p.Name, onclick: () => open("person", { name: p.Name }) }, face(p.Name, 32), h("span", { class: "grow name" }, p.Name), h("span", { class: "soft small ready" }, maybe(p).length ? "Waits for your answer" : p.Again ? "Connect again" : ruleOf(p)))), showAll(id, shown, fits)))
+    }
+    const found = text ? (v.Projects || []).filter(p => fit(p.Name)) : [], waiting = (v.Invites || []).filter(i => !i.GitHub && (i.State === "open" || i.State === "expired"))
+    const site = v.Cloud?.Open?.includes("company") && v.Cloud.Dashboard
+    const spaces = (v.Cloud?.Spaces || []).map(s => s.Repo ? ["oss-" + s.Repo, s.Repo, s.Mine ? "Open source, you look after it" : s.Gives ? "Open source, you give to it" : "Open source, it gives you tokens", "/oss/" + s.Repo.split("/").map(encodeURIComponent).join("/")]
+      : ["web-" + s.Group, s.Group, s.People > 1 ? `Group, ${s.People} people` : "Group, only you so far", "/people"]).filter(([, name]) => fit(name))
+    return [
+      offers(), joining(), joined(),
+      row(10, h("div", { class: "grow" }, field("Find a person or project", { value: ui.find.people, oninput: e => { ui.find.people = e.target.value; render() } }, "magnifying-glass")), btn("Invite", () => open("add"), "main", { style: "height:48px" })),
+      (friends.length > 0 || !people.length) && block("friends", "friends", "Friends", people.length ? lendText() : "Nobody yet. Invite whoever you work with.", friends, people.length > 0 && small("Change", () => open("group", { name: "" }))),
+      firms.map(f => block("firm-" + f.Org, f.Org, called(f.Org), f.Personal ? "Work, together with your own accounts" : `Work, on ${owns(called(f.Org))} projects only`, at(f), site && h("a", { class: "btn small", href: new URL("/company/" + f.Org, site).href, target: "_blank", rel: "noopener noreferrer" }, "Open"))),
+      groups().map(g => block("group-" + g.Name, g.Name, g.Name, (g.Places || []).length ? `They can help in ${few(g.Places.map(placeName))}` : "Your group", inGroup(g), small("Change", () => open("group", { name: g.Name })))),
+      spaces.length > 0 && h("section", { class: "panel", style: "gap:22px", key: "spaces" }, h("h2", { style: "font-size:19px" }, "On the website"),
+        spaces.map(([id, name, about, path]) => h("a", { class: "line", key: id, href: new URL(path, v.Cloud.Dashboard).href, target: "_blank", rel: "noopener noreferrer" }, face(name, 44, true), two(name, about), icon("caret-right", 18)))),
+      waiting.length > 0 && !text && h("section", { class: "panel", key: "waiting" }, h("h2", { style: "font-size:19px" }, "Invited"), waiting.map(i => h("button", { type: "button", class: "line", key: "inv-" + i.ID, onclick: () => open("invited", { id: i.ID }) }, face(i.Label || "+", 32), two(i.Label || "Someone", i.State === "open" ? `Invited ${ago(i.Made)}, not opened yet` : "Ended without an answer"), icon("caret-right", 18)))),
+      found.length > 0 && h("section", { class: "panel", key: "found" }, h("h2", { style: "font-size:19px" }, "Projects"), found.map(p => projectRow(p))),
+    ]
+  },
+  settings() {
+    const v = view, s = v.Settings, agents = v.Agents || [], firms = [...new Set(agents.filter(a => a.Kind === "work").map(a => a.Org))]
+    const mine = agents.filter(a => a.Kind === "personal").length, counts = [mine && `${mine} personal`, ...firms.map(o => `${agents.filter(a => a.Org === o && a.Kind === "work").length} at ${called(o)}`), !v.Looking && agents.some(a => !a.Kind) && "1 to answer"].filter(Boolean)
+    const way = (label, sign, act) => h("button", { type: "button", class: "answer", style: "padding:0 18px;height:56px;border-radius:20px;gap:12px;margin:4px 0", onclick: act }, sign, h("span", { class: "grow strong" }, label), icon("caret-right", 18))
+    const part = (title, ...kids) => h("section", { class: "col", style: "--gap:6px", key: title }, h("h2", {}, title), kids)
+    const setting = (label, about, control) => h("div", { class: "line", style: "padding:7px 0" }, two(label, about), control)
+    const sending = "herdctrl then sends your last requests, the agent’s last messages and your changed files without showing you first. Files that look like secrets stay here."
+    const c = v.Cloud
+    return [
+      part("My accounts", way(counts.join(", ") || "Add your first one", agents.map(a => logo(a.Agent, 20)), () => goPage("accounts")),
+        way(`${(v.Projects || []).length || "No"} project${(v.Projects || []).length === 1 ? "" : "s"}, and who can help in them`, icon("users-three", 20), () => goPage("projects")),
+        h("div", { class: "row wrap", style: "--gap:8px;padding:8px 0" }, h("span", { style: "font-size:19px;letter-spacing:-.015em;margin-right:4px" }, "Never lend"), MODELS.map(m => chip(modelName(m), (s.Never || []).includes(m), () => saveSettings(({ Never: now }) => ({ Never: now?.includes(m) ? now.filter(x => x !== m) : [...(now || []), m] }))))),
+        soft("A task goes on with the Claude model it began with, if you lend that one.")),
+      part("When I run out",
+        say("Pass the task on ", pick("Pass the task on", [["ask", "after my yes"], ["send", "by itself"]], s.WhenOut, async x => (x === "ask" || await sure("Pass tasks on by itself?", sending)) && saveSettings({ WhenOut: x })), s.WhenOut === "send" && [" after ", pick("After which limit", [["week", "a weekly limit"], ["any", "a weekly or five-hour limit"]], s.WhenLimit, x => saveSettings({ WhenLimit: x }))]),
+        say("Bring the result back ", pick("Bring the result back", [["ask", "after my yes"], ["put", "into my files"]], s.WhenBack, async x => (x === "ask" || await sure("Put results into your files?", PUT)) && saveSettings({ WhenBack: x }))),
+        say("When my limit resets, ", pick("When my limit resets", [["ask", "ask me to go on"], ["continue", "go on by itself"]], s.WhenReset, x => saveSettings({ WhenReset: x }))),
+        soft(s.WhenOut === "ask" ? "You see exactly what goes before it goes." : (s.WhenLimit === "any" ? "After a five-hour limit, it goes only if the reset is more than an hour away. " : "") + "Your people are asked in order. If one can’t or doesn’t answer in 30 minutes, the next is asked."),
+        setting("Autopilot", "All of this by itself, from running out to going on", toggle(Object.entries(AUTOPILOT).every(([k, x]) => s[k] === x), "Autopilot", async to => to ? await sure("Turn on autopilot?", `When you run out, ${sending}\n\n${PUT}`) && saveSettings(AUTOPILOT) : saveSettings({ WhenOut: "ask", WhenBack: "ask", WhenReset: "ask" }))),
+        setting("Use my own other plans first", "Another account or agent of yours goes on, and a person is asked only when all are out.", toggle(!!s.OwnFirst, "Use my own other plans first", to => saveSettings({ OwnFirst: to })))),
+      (v.Computers || []).length > 0 && part("My computers", v.Computers.map(c => h("button", { type: "button", class: "line", key: "c-" + c.ID, onclick: () => open("computer", { id: c.ID, name: c.Name }) },
+        h("span", { class: "tile round" }, icon("laptop", 22)), two(c.Name || "A computer", c.This ? "This one" : c.Here ? "Here now" : ""), h("span", { class: "row", style: "--gap:8px" }, (c.Agents || []).map(a => logo(a.agent, 20)))))),
+      part("This computer",
+        setting("Help others while I’m away too", "Stays awake while it’s plugged in. A closed lid still puts it to sleep.", toggle(!!s.Awake, "Keep this computer awake", to => saveSettings({ Awake: to }))),
+        setting("Ask my agent for it", "Say “pass this to Jan” in Claude or Codex. It adds a herdctrl skill to them.", toggle(v.Skill, "Let my agents use herdctrl", to => inTurn(() => ({ Do: "skill", On: to })))),
+        v.Updates ? setting("Keep herdctrl up to date", `You have ${v.Version}. A new version goes in while you aren’t using it.`, toggle(!s.AskUpdate, "Keep herdctrl up to date", to => saveSettings({ AskUpdate: !to }))) : line(null, "Version", v.Version),
+        c && setting("Tell us when something breaks", "Sends the kind of error, your herdctrl version and your system, and never any text.", toggle(!!s.Tell, "Tell herdctrl when something breaks", to => saveSettings({ Tell: to }))),
+        v.Details && setting("Something went wrong lately", "The details say exactly what, for when you ask for help. No login or key is in them.", copyDetails(v.Details, "small")),
+        c && cloudPart(c, setting),
+        c?.Ran && setting("What ran on your cloud machine", h("span", { class: c.Ran.Bad ? "warn" : null }, sentence(c.Ran.First)), (c.Ran.Lines || c.Ran.Notes) && small("See all", () => open("ran"))),
+        say("People know me as ", h("input", { type: "text", value: s.Name, "aria-label": "My name", spellcheck: "false", size: Math.max(4, s.Name.length), onchange: e => saveSettings({ Name: e.target.value.trim() }), onkeydown: e => { if (e.key === "Enter") e.target.blur() } })),
+        v.SignedIn ? line(face("you", 32), "Signed in with GitHub", v.Login, btn("Sign out", async () => await sure("Sign out?", otherComputers().length ? "Only here. Your other computers go on, and this one needs a yes from one of them to come back." : "The people you work with stay. Others can no longer find you by your GitHub name.", "Sign out") && order({ Do: "sign out" }), "word")) : el("", signIn())),
+      h("section", { class: "col", style: "--gap:12px", key: "about" },
+        soft("herdctrl reads your chats in the projects you added, and how much your agents say is left. It never keeps a login. " + (c?.Linked ? "Its server knows which projects and accounts you have, whose they are, who has a task of yours, and your version and system. " : "") + "Tasks travel sealed, and only the person you send them to can open them."),
+        native ? el("", btn("Remove herdctrl from this Mac…", () => native.postMessage({ do: "remove" }), "word")) : soft("To remove herdctrl and all that it added, run herdctrl uninstall.")),
+    ]
+  },
+}
+const MODELS = ["opus", "sonnet", "haiku", "fable"], modelName = m => m[0].toUpperCase() + m.slice(1)
+const PUT = "Results then go into your files without showing you first, and your agent can run them. What can run programs by itself, or touches files you changed, still waits on a branch."
+const AUTOPILOT = { WhenOut: "send", WhenBack: "put", WhenReset: "continue" }
+const cloudPlan = p => NAMES[agentOf(p.Agent)] + (p.Personal || !p.Company ? p.Plan && " " + p.Plan : `, from ${called(p.Company)}`)
+async function linkCloud() { if ((ui.code || "").trim() && await order({ Do: "link cloud", Note: ui.code })) set({ code: "" }) }
+// The link with herdctrl's server, and what helps while this computer is off.
+function cloudPart(c, setting) {
+  if (!c.Linked) return !view.SignedIn && h("div", { class: "col", style: "--gap:8px;padding:8px 0", key: "cloud" }, two("Link with a code", "Only if signing in here doesn’t work. The code is in your dashboard."),
+    field("Code from your dashboard", { id: "cloud-code", value: ui.code || "", autocapitalize: "characters", oninput: e => ui.code = e.target.value, onkeydown: enter(linkCloud) }, null, small("Link", linkCloud)))
+  const state = !c.Ready ? c.Problem ? "Not ready yet" : awayNow() ? "It goes on once herdctrl.com can be reached" : "Getting ready. The first time takes a few minutes." : c.Helping?.length ? `${list(c.Helping)} can use your plan` : c.Plans?.length ? "Nobody uses your plan while you’re away" : "Tasks reach your people at once"
+  return h("div", { class: "col", style: "--gap:8px", key: "cloud" }, c.New && row(12, h("p", { class: "warn small grow", role: "status" }, sentence(c.Problem)), small("Link it", () => order({ Do: "trust cloud" }))), setting(c.Plans?.length ? "When this computer is off" : "Linked with herdctrl.com", state, row(4, link("Change", c.Dashboard, "small"), small("Unlink", async () => await sure("Unlink this computer?", otherComputers().length ? "You are signed out here. Your other computers go on, and this one needs a yes from one of them to come back." : c.Plans?.length ? "Your key is deleted there, and nobody can use your plan while this computer is off. You are signed out here." : "You are signed out here. Tasks then wait until you sign in again, or go through your projects' own git.", "Unlink") && order({ Do: "unlink cloud" }), "word"))),
+    c.Plans?.map(p => line(logo(p.Agent, 20), cloudPlan(p), !p.SignedIn ? "Signed out there" : p.Personal ? "Linked" : p.Company ? `Only for ${called(p.Company)}` : "Choose its company in your dashboard")),
+    c.Problem && !c.New && row(12, h("p", { class: "soft small grow", role: "status" }, sentence(c.Problem)), small("Try again", () => order({ Do: "retry cloud" }))))
+}
+
+// Projects belong to an owner, which is me or an organization. A place is an owner or one project.
+const ownerOf = p => p.Host ? `${p.Host}/${p.Owner}` : ""
+const keyOf = p => p.Host ? `${ownerOf(p)}/${p.Repo}` : ""
+const isMine = place => !place || (view.Settings.Mine || []).includes(place) || !!view.Login && place.split("/").slice(1).join("/") === view.Login
+const placeName = place => place ? place.split("/").slice(1).join("/") : "Only on this computer"
+function owners(projects) {
+  const by = new Map()
+  for (const p of projects) by.set(ownerOf(p), [...(by.get(ownerOf(p)) || []), p])
+  return [...by].map(([place, list]) => ({ place, list })).sort((x, y) => !x.place - !y.place || isMine(y.place) - isMine(x.place) || y.list.length - x.list.length)
+}
+const ownerFace = (place, size) => isMine(place) ? face("you", size) : face(placeName(place), size, true)
+const groups = () => view.Settings.Groups || []
+const saveGroups = change => saveSettings(() => { const next = structuredClone(groups()); change(next); return { Groups: next } })
+// Whoever works with me in exactly this place: people by name, groups with # before it.
+const helpersIn = place => [...groups().filter(g => (g.Places || []).includes(place)).map(g => "#" + g.Name), ...(view.People || []).filter(p => (p.Places || []).includes(place)).map(p => p.Name)]
+const isGroup = x => x[0] === "#", named = x => isGroup(x) ? x.slice(1) : x
+const membersOf = x => (groups().find(g => g.Name === x.slice(1))?.People || [])
+const setHelper = (x, place, on) => isGroup(x)
+  ? saveGroups(all => { const g = all.find(g => g.Name === x.slice(1)); g.Places = (g.Places || []).filter(p => p !== place); if (on) g.Places.push(place) })
+  : order({ Do: on ? "share" : "unshare", Person: x, Place: place })
+const helperFace = (x, size) => isGroup(x) ? face(x.slice(1), size, true) : face(x, size)
+
+const RULES = [["ask", "after my yes"], ["start", "on its own"], ["never", "never"]], WHEN = [["any", "any time"], ["weekends", "on weekends"], ["last-day", "on the last day before my reset"]]
+const ruleOf = p => p.Rule.Offer === "never" ? "Never helped by you" : `${p.Rule.Offer === "start" ? "On its own" : "After your yes"}, up to ${p.Rule.Percent}%${p.Rule.Per === "day" ? " a day" : ""}`
+const setRule = (name, part) => inTurn(() => ({ Do: "rule", Person: name, Rule: { ...view.People.find(x => x.Name === name)?.Rule, ...part } }))
+// Starting without a word from me is the one rule with a warning, for one person or a whole group.
+async function always(names) {
+  const who = names.length === 1 ? names[0] : "these people"
+  if (!await sure(`Always help ${names.length === 1 ? who : "all of them"}?`, `Tasks from ${who} will then run on this computer without asking you, on your own plan and up to your limits.\n\nThey run in a separate copy without network. Most of your home folder, your logins and your projects are closed to them. Tools, downloaded packages and temporary files are not. ${upper(who)} can answer the agent’s questions, and can never allow it more here.\n\nClaude and Codex plans are for your own use. Their terms may not allow this.`, "Always help")) return false
+  for (const n of names) if (!await setRule(n, { Offer: "start" })) return false
+  return true
+}
+const changeRule = async (names, part) => { if (part.Offer === "start") return always(names); for (const n of names) await setRule(n, part) }
+const lendable = () => (view.Agents || []).filter(a => a.Kind === "personal" && !onlyMine(a.Agent))
+function lendText() {
+  const parts = lendable().map(a => [A(a.Agent), view.Settings.Lend?.[a.Agent] ?? 0])
+  return !parts.length ? "You have no account of your own to share" : parts.every(([, n]) => n === parts[0][1]) ? parts[0][1] ? `They can use ${parts[0][1]}% of your accounts` : "They can use nothing of your accounts" : `They can use ${list(parts.map(([a, n]) => `${n}% of ${a}`))}`
+}
+const lendSlider = (id, label = A(id)) => { const n = ui.draft["group-" + id] ?? view.Settings.Lend?.[id] ?? 0; return h("div", { key: "lend" + id }, row(8, logo(id, 18), h("p", { class: "strong grow" }, label), h("p", { style: "font-size:17px;font-weight:600" }, n + "%")), slider("group-" + id, `Share of ${A(id)}`, view.Settings.Lend?.[id] ?? 0, 60, id, n => saveSettings(s => ({ Lend: { ...s.Lend, [id]: n } })))) }
+// The same choice for several people. Where they differ, it says so until I choose.
+const together = (people, get) => people.every(p => get(p.Rule) === get(people[0].Rule)) ? get(people[0].Rule) : ""
+const pickFor = (label, options, people, field) => { const now = together(people, r => r[field]); return pick(label, now === "" ? [["", "as each is set"], ...options] : options, now, x => x !== "" && changeRule(people.map(p => p.Name), { [field]: x })) }
+const percents = now => [...new Set([5, 10, 15, 20, 25, 30, 35, 40, 45, 50, now])].filter(n => n !== "").sort((a, b) => a - b).map(n => [n, n + "%"])
+const ruleText = people => {
+  const offer = together(people, r => r.Offer), who = people.length === 1 ? people[0].Name : "them"
+  return [say(`Help ${who} `, pickFor("Start their tasks", RULES, people, "Offer"), offer !== "never" && [" ", pickFor("When", WHEN, people, "When")]),
+    offer !== "never" && say("Use up to ", pickFor("The most of my week", percents(together(people, r => r.Percent)), people, "Percent"), people.length > 1 ? " for each " : " ", pickFor("Per", [["week", "of my week"], ["day", "of my week each day"]], people, "Per"))]
+}
+
+const projectRow = p => h("button", { type: "button", class: "line", key: p.Path, onclick: () => goProject(p.Path) }, face(p.Name, 40, true), h("span", { class: "grow" }, h("span", { class: "name" }, p.Name), h("span", { class: "note" + (p.Problem ? " bad" : "") }, p.Problem ? "Needs a look" : (p.People || []).length ? `${few(p.People)} can help` : "Just you")), icon("caret-right", 18))
+
+// The pages behind a button have a way back. Projects open one inside the other.
+const back = (title, act, ...end) => h("header", { class: "over sub", key: "sub" }, h("button", { type: "button", class: "back", "aria-label": "Back", onclick: act }, icon("caret-right", 24)), h("h1", {}, title), end.length > 0 && h("div", { class: "end" }, end))
+function goPage(page, part = {}) { Object.assign(ui, { page, at: null, project: null }, part); scrollTo(0, 0); render() }
+const goProject = path => { ui.tab = "settings"; goPage("projects", { project: path, at: ownerOf(known(projectAt(path) || {})) || null }) }
+// How much is left of a plan, small, at the end of its row.
+const leftOf = a => stateOf(a) === "looking" ? blank(72, 10) : saidOf(a) ? h("span", { class: "soft small" }, saidOf(a)) : (n => [h("span", { class: "mini" }, meter(a.Agent, n, 0, true)), h("span", { class: "amount" }, n + "%")])(Math.max(0, Math.round(100 - a.Percent)))
+
+const pages = {
+  accounts() {
+    const agents = view.Agents || [], firms = [...new Set(agents.filter(a => a.Kind === "work").map(a => a.Org))]
+    const item = a => h("button", { type: "button", class: "line", key: a.Agent, onclick: () => open("account", { id: a.Agent }) }, tile(a.Agent), two(A(a.Agent), a.Label || (a.Out || a.Problem ? "" : reset(a.Resets) ? `Full again ${day(a.Resets)}` : "")), leftOf(a))
+    const space = (who, square, title, about, l) => l.length > 0 && h("section", { class: "panel", style: "gap:20px", key: title }, row(12, face(who, 32, square), h("h2", { class: "grow", style: "font-size:17px" }, title), soft(about)), l.map(item))
+    return [back("My accounts", () => goPage(null), btn("What gets used", () => goPage("uses")), btn("Add", () => open("addPlan"), "main", { sign: "plus" })),
+      h("main", { class: "close", style: "padding-top:20px", key: "accounts" }, (l => l.length > 0 && col(14, l))(accountTroubles()),
+        space("you", false, "Personal", "For your own projects", agents.filter(a => a.Kind === "personal")),
+        firms.map(o => space(o || "work", true, called(o) || "Work", o ? `For github.com/${o}` : "Say which company", agents.filter(a => a.Kind === "work" && a.Org === o))),
+        !agents.length && h("p", { class: "soft" }, "herdctrl found no agent on this computer. Add Claude or Codex, and sign in as usual."))]
+  },
+  uses() {
+    const projects = (view.Projects || []).map(known), p = projects.find(p => p.Path === ui.use) || projects[0]
+    const head = back("What gets used", () => goPage("accounts"))
+    if (!p) return [head, h("main", { class: "close", key: "uses" }, h("p", { class: "soft" }, "Add a project first. Then you see here which account works on it."), el("", btn("Choose projects", () => open("choose"), "main")))]
+    const go = (p.Uses || []).filter(u => !u.No), no = (p.Uses || []).filter(u => u.No), helpers = here(p.Path).map(x => x.Name), all = ui.all.uses || projects.length < 7 ? projects : [...new Set([p, ...projects.slice(0, 6)])]
+    const step = (n, picture, name, about, ...end) => h("div", { class: "line", key: "s" + n }, view.Settings.OwnFirst && h("span", { class: "number" }, String(n)), picture, two(name, about), end)
+    // When all my personal accounts are kept out for the same reason, that is one line.
+    const own = no.filter(u => !isWork(u.Agent) && u.By), shut = [...no.filter(u => !own.includes(u)).map(u => [notThis(u), sentence(u.Why), u.By]), ...(own.length ? [[own.length > 1 ? "Not your personal accounts" : notThis(own[0]), `${called(own[0].By)} doesn’t allow them on its projects`]] : []), ...(p.Company && !p.Friends ? [["Not friends", `${owns(called(p.Company))} code stays at ${called(p.Company)}`]] : [])]
+    return [head, h("main", { class: "close", style: "gap:26px", key: "uses" },
+      h("div", { class: "chips", role: "group", "aria-label": "Project" }, all.map(x => chip(isMine(ownerOf(x)) || placeName(ownerOf(x)) === x.Name ? x.Name : `${placeName(ownerOf(x))}/${x.Name}`, x === p, () => set({ use: x.Path }), isMine(ownerOf(x)) ? face("you", 26) : face(placeName(ownerOf(x)), 26, true))), all.length < projects.length && more(`All ${projects.length}`, () => { ui.all.uses = true; render() })),
+      h("section", { class: "col", style: "--gap:20px", key: p.Path, "aria-label": `What gets used in ${p.Name}` },
+        go.map((u, i) => step(i + 1, tile(u.Agent), A(u.Agent), curly(u.Why), mineOf(u.Agent) && leftOf(mineOf(u.Agent)))),
+        !go.length && h("p", { class: "soft" }, "None of your accounts may work here yet."),
+        helpers.length ? step(go.length + 1, faces(helpers), p.Company && !p.Friends ? `People at ${called(p.Company)}` : "Friends", !go.length ? few(helpers) : view.Settings.OwnFirst ? "When all of yours are out" : "They finish it when you run out") : step(go.length + 1, face("+"), "Nobody else yet", "Choose who can help when you run out", small("Choose", () => goProject(p.Path))),
+        shut.map(([title, about]) => h("div", { class: "panel shut", key: title }, line(h("span", { class: "soft" }, icon("lock-simple", 22)), title, about)))),
+      el("", more("Where each account can go", () => goPage("rules"))))]
+  },
+  rules() {
+    const yes = (text = "Yes") => row(7, h("span", { class: "good" }, icon("check", 18)), text), no = (text = "No") => h("div", { class: "row soft" }, icon("lock-simple", 18), text)
+    const lines = [["you", false, "You pay for it", yes(), no("If work allows"), yes(), yes()], ["work", true, "Work pays for it", no("If work allows"), yes(), no(), no()], ["friends", true, "A friend lends it", yes(), no("If work allows"), no(), no()], ["open source", true, "Given to a project", no(), no(), no(), yes("That project")]]
+    return [back("Where each account can go", () => goPage("uses")), h("main", { key: "rules" }, h("div", { class: "table" }, h("table", { class: "rules" },
+      h("thead", {}, h("tr", {}, h("td"), ["Your projects", "Work projects", "Friends", "Open source"].map(t => h("th", { scope: "col" }, t)))),
+      h("tbody", {}, lines.map(([who, square, name, ...cells]) => h("tr", {}, h("th", { scope: "row" }, row(12, face(who, 36, square), name)), cells.map(c => h("td", {}, c))))))),
+      (view.Firms || []).map(f => h("section", { class: "panel shut", key: f.Org }, line(face(f.Org, 40, true), called(f.Org), `${f.Personal ? "Your own accounts and friends may work on its projects" : "Only its own accounts may work on its projects"}. ${f.Outside ? `Its accounts may do ${f.Outside}% of a week for your own projects, and ${Math.max(0, Math.round(f.OutsideLeft))}% is left.` : "Its accounts work nowhere else."}`))))]
+  },
+  projects() {
+    const all = (view.Projects || []).map(known), own = view.Settings.Own || [], main = (...kids) => h("main", { class: "close", style: "gap:26px", key: "p" + (ui.at || "") + (ui.project || "") }, kids)
+    const everyone = l => [...new Set(l.flatMap(p => p.People || []))], canHelp = l => l.length ? few(l) + " can help" : "Just you"
+    const p = all.find(p => p.Path === ui.project), o = owners(all).find(o => o.place === ui.at)
+    if (p) {
+      const key = keyOf(p), place = ownerOf(p), name = placeName(place), alone = own.includes(key), extra = helpersIn(key).filter(x => !helpersIn(place).includes(x))
+      return [back(p.Name, () => goPage("projects", { at: place || null })), main(
+        p.Problem && trouble("this", "warning-circle", "It needs a look", sentence(p.Problem), copyDetails(view.Details)),
+        (p.Agents || []).length > 0 && h("div", { class: "row wrap soft small" }, "Used this week with", p.Agents.map(a => row(5, logo(a, 14), NAMES[agentOf(a)] || a))),
+        !key ? h("p", { class: "soft" }, "This project has no remote on a git host, so its tasks stay with you.") : [
+          say("When I run out here, my task can go to ", pick("Who can help here", [[false, `the same people as the rest of ${name}`], [true, "people I choose"]], alone, x => order({ Do: "own", Place: key, On: x }))),
+          alone ? helperRows(key) : h("p", { class: "soft" }, canHelp(p.People || []) + ".", extra.length > 0 && ` ${list(extra.map(named))} only here.`),
+          p.Company && !p.Friends && soft(`${called(p.Company)} keeps its code inside, so only people who work there can help.`)],
+        el("row wrap", btn("What gets used here", () => goPage("uses", { use: p.Path })), btn("Remove from herdctrl", async () => { if (await order({ Do: "remove project", Path: p.Path })) goPage("projects", { at: place || null }) }, "word")))]
+    }
+    if (o) {
+      const listed = o.list.filter(p => p.Name.toLowerCase().includes(ui.find.projects.trim().toLowerCase())), shown = ui.all.projects || ui.find.projects ? listed : listed.slice(0, 8), wide = helpersIn(o.place), parts = new Map(), name = placeName(o.place)
+      for (const p of o.list) for (const x of helpersIn(keyOf(p))) if (!wide.includes(x)) parts.set(x, [...(parts.get(x) || []), keyOf(p)])
+      const sureWhose = !!view.Login && name === view.Login || o.list.some(p => p.Kind === "Organization")
+      return [back(name, () => goPage("projects")), main(
+        !o.place ? h("p", { class: "soft" }, "These have no remote on a git host, so their tasks stay with you.") : h("section", { class: "col", key: "who" }, h("h2", {}, "Who can help"),
+          h("p", { class: "soft" }, isMine(o.place) ? "These are yours, so anyone you give push access can help. " : `Only people who can already push to ${owns(name)} projects can help. `,
+            !sureWhose && h("button", { type: "button", class: "word-link", onclick: () => saveSettings(s => ({ Mine: isMine(o.place) ? (s.Mine || []).filter(x => x !== o.place) : [...(s.Mine || []), o.place] })) }, isMine(o.place) ? "It is an organization" : "This is my own account")),
+          helperRows(o.place, [...parts].map(([x, keys]) => ({ x, keys })))),
+        h("section", { class: "col", key: "projects" }, h("h2", {}, "Projects"), o.list.length > 8 && field(`Search ${o.list.length} projects`, { value: ui.find.projects, oninput: e => { ui.find.projects = e.target.value; render() } }, "magnifying-glass"), shown.map(projectRow), showAll("projects", shown, listed)))]
+    }
+    const item = ({ place, list: l }) => h("button", { type: "button", class: "line", key: "o" + place, onclick: () => { ui.find.projects = ""; ui.all = {}; goPage("projects", { at: place }) } }, ownerFace(place, 44),
+      two(placeName(place), l.some(p => p.Problem) ? "One needs a look" : `${l.length} project${l.length > 1 ? "s" : ""}. ${canHelp(everyone(l))}`), faces(everyone(l), 28), icon("caret-right", 18))
+    const part = (title, l) => l.length > 0 && h("section", { class: "col", style: "--gap:18px", key: title }, h("h2", {}, title), l.map(item))
+    const l = owners(all), other = o => !isMine(o.place) && o.list.some(p => p.Kind === "User")
+    return [back("My projects", () => goPage(null), btn("Add or remove", () => open("choose"), "main")), main(!all.length && h("p", { class: "soft" }, "herdctrl only looks at the projects you add."),
+      part("Yours", l.filter(o => isMine(o.place))), part("Organizations", l.filter(o => !isMine(o.place) && !other(o))), part("Other people", l.filter(other)))]
+  },
+}
+function helperRows(place, parts = []) {
+  const all = helpersIn(place), apart = (view.Settings.Own || []).filter(k => k.startsWith(place + "/"))
+  const everywhere = x => { const out = apart.filter(k => !helpersIn(k).includes(x)); return "In every project" + (out.length ? ` but ${few(out.map(k => k.split("/").pop()))}` : "") }
+  const item = (x, about, remove) => h("div", { class: "line", key: "h" + x }, helperFace(x, 40), two(named(x), about), small("Remove", remove, "word"))
+  return h("div", { class: "col", key: "helpers" }, all.map(x => item(x, isGroup(x) ? "Group. " + (few(membersOf(x), 3) || "Nobody yet") : place.split("/").length > 2 ? "In this project" : everywhere(x), () => setHelper(x, place, false))),
+    parts.map(({ x, keys }) => item(x, `Only in ${few(keys.map(k => k.split("/").pop()))}`, async () => { for (const k of keys) await setHelper(x, k, false) })),
+    h("button", { type: "button", class: "line", key: "add", onclick: () => open("pick", { place }) }, face("+"), h("span", { class: "name grow" }, all.length || parts.length ? "Add people" : "Choose who can help")))
+}
+
+// The projects that are on and the owners I follow, with what I just switched already in it. A switch is an order that
+// herdctrl has not answered yet, and it does to these what herdctrl will do. A failed one drops out, so it goes back.
+function chosen() {
+  const on = new Set((view.Projects || []).map(p => p.Path)), follow = new Set(view.Settings.Follow || [])
+  for (const change of ui.changes) change(on, follow)
+  return { on, follow }
+}
+function choose(change, body) {
+  ui.changes.push(change)
+  render()
+  inTurn(() => body, () => ui.changes.splice(ui.changes.indexOf(change), 1))
+}
+const chooseProject = (p, to) => choose(on => to ? on.add(p.Path) : on.delete(p.Path), { Do: to ? "add project" : "remove project", Path: p.Path })
+function chooseOwner(place, to, all) {
+  const inside = all.filter(p => p.Host && (place === "*" || ownerOf(p) === place))
+  choose((on, follow) => {
+    if (to) { follow.add(place); for (const p of inside) on.add(p.Path); return }
+    if (follow.has("*")) for (const p of all) if (p.Host && on.has(p.Path)) follow.add(ownerOf(p)) // Every other owner stays.
+    if (place === "*") follow.clear()
+    follow.delete("*")
+    follow.delete(place)
+    for (const p of inside) on.delete(p.Path)
+  }, { Do: "follow", Place: place, On: to, Paths: to ? inside.map(p => p.Path) : [] })
+}
+// All the projects this page has seen, in the order it saw them, so that no row moves or goes away when it is switched.
+function listed(on) {
+  for (const p of [...(view.Projects || []).map(known), ...(ui.suggest || [])]) ui.seen[p.Path] = { ...ui.seen[p.Path], ...p }
+  const all = Object.values(ui.seen), key = p => p.Host && `${p.Host}/${p.Owner}/${p.Repo}`, taken = new Set(all.filter(p => on.has(p.Path)).map(key))
+  return all.filter(p => on.has(p.Path) || !p.Host || !taken.has(key(p)) && taken.add(key(p))) // One checkout of each is enough.
+}
+// All my projects by owner, those herdctrl watches and those it found, each with a switch.
+function chooser() {
+  const { on, follow } = chosen(), all = listed(on), stateOf = l => { const n = l.filter(p => on.has(p.Path)).length; return n === l.length ? true : n ? "mixed" : false }
+  if (!all.length && (ui.suggest === null || ui.finding)) return h("div", { class: "col", style: "--gap:14px", key: "finding", role: "status", "aria-label": "Looking for your projects" }, [180, 130, 150].map(n => h("div", { class: "line" }, h("span", { class: "blank", style: "width:40px;height:40px;border-radius:12px" }), h("span", { class: "grow" }, blank(n, 14)), blank(44, 26))))
+  if (!all.length) return h("p", { class: "soft" }, "herdctrl found no recent chats with your agents. Add the folder of a git checkout.")
+  const hosted = all.filter(p => p.Host), every = follow.has("*") && stateOf(hosted) === true || (stateOf(hosted) ? "mixed" : false)
+  return h("div", { class: "col", style: "--gap:14px", key: "chooser" },
+    hosted.length > 0 && h("div", { class: "line", key: "every" }, tile("users-three", 40), two("Everything", "New projects too"), toggle(every, "Everything", to => chooseOwner("*", to, all))),
+    owners(all).map(({ place, list: l }) => {
+      const open = ui.unfolded === place, n = l.filter(p => on.has(p.Path)).length, name = placeName(place)
+      return h("div", { key: "o" + place },
+        el("line", ownerFace(place, 40), h("button", { type: "button", class: "grow", "aria-expanded": String(open), onclick: () => set({ unfolded: open ? null : place }) }, h("span", { class: "name" }, name), h("span", { class: "note" }, (n === l.length ? `${n} project${n > 1 ? "s" : ""}` : `${n} of ${l.length} projects`) + (place && (follow.has("*") || follow.has(place)) ? ", and new ones" : ""))),
+          place && toggle(stateOf(l), name, to => chooseOwner(place, to, all))),
+        open && el("fold", l.map(p => h("div", { class: "line", key: p.Path }, h("span", { class: "grow", title: p.Path }, p.Name), toggle(on.has(p.Path), p.Name, to => chooseProject(p, to))))))
+    }))
+}
+
+const shared = () => h("div", { class: "col", style: "--gap:8px", key: "shared" }, soft(ui.shared.text), h("p", { class: "code" }, ui.shared.link))
+function byLink() {
+  const places = placesOf(), inv = ui.invite
+  if (!places.includes(inv.place)) inv.place = places[0]
+  return h("div", { class: "col", key: "bylink" }, say("Invite ", h("input", { type: "text", value: inv.label, placeholder: "their name", "aria-label": "Whom you invite", size: Math.max(9, inv.label.length), oninput: e => { inv.label = e.target.value; e.target.size = Math.max(9, e.target.value.length) } }),
+      " to ", pick("Where you work together", places.map(x => [x, placeName(x)]), inv.place, x => set({ invite: { ...inv, place: x } }))),
+    h("div", { class: "row wrap", style: "--gap:8px" }, wayButtons(via => invite(inv.place, inv.label, via).then(ok => ok && (inv.label = "", render())))),
+    ui.shared && shared(), soft("The link works once, for 7 days. Send it where you know it is really them."))
+}
+const noPlaces = () => col(12, h("p", { class: "soft" }, "First add a project whose remote is on a git host. The invitation goes with that project."), el("", small("Add projects", () => open("choose"))))
+
+const paid = a => a.Kind === "work" ? called(a.Org) || "your company" : "you"
+// Who pays for it: me, one of my companies, or another one by its name on GitHub.
+function whose(id, then) {
+  const a = mineOf(id) || {}, tell = org => order({ Do: "whose plan", ID: id, Place: org, Label: a.Label || "" }).then(ok => ok && then())
+  const orgs = [...new Set([...(view.Firms || []).map(f => f.Org), ...(view.Projects || []).filter(p => p.Kind === "Organization").map(p => p.Owner.toLowerCase())])]
+  const answer = (picture, title, about, act) => h("button", { type: "button", class: "answer", key: title, onclick: act }, picture, h("span", { class: "grow" }, h("h2", {}, title), h("span", { class: "soft" }, about)), icon("caret-right", 20))
+  const other = async () => { const at = $("org"); if (at.value.trim()) await tell(at.value.trim()) }
+  return h("div", { class: "col", style: "--gap:12px", key: "whose" }, answer(face("you", 48), "I do", "Share it with friends, or keep it for yourself", () => tell("")),
+    orgs.slice(0, 5).map(o => answer(face(o, 48, true), `${called(o)} does`, `It only works on ${owns(called(o))} projects`, () => tell(o))),
+    ui.otherOrg || !orgs.length ? field("Another company, by its name on GitHub", { id: "org", tall: true, autocapitalize: "none", onkeydown: enter(other) }, "buildings", small("It does", other)) : more("Another company", () => { ui.otherOrg = true; render(); $("org")?.focus() }))
+}
+
+const plain = {
+  choose: () => [headOf(null, "Your projects"), chooser(), folderField(), foot(btn("Add a folder…", addFolder, "word"), h("p", { class: "soft small" }, "Adding a project shares nothing."), btn("Done", closeSheet, "main"))],
+  add: () => {
+    const has = part => view.Cloud?.Linked && view.Cloud.Open?.includes(part)
+    const way = (who, square, title, about, act) => h("button", { type: "button", class: "line", key: title, onclick: act }, face(who, 44, square), two(title, about), icon("caret-right", 18))
+    const site = (who, title, about, path) => h("a", { class: "line", key: title, href: new URL(path, view.Cloud.Dashboard).href, target: "_blank", rel: "noopener noreferrer" }, face(who, 44, true), two(title, about), icon("caret-right", 18))
+    return [headOf(null, "Who do you want to add?"), h("div", { class: "col", style: "--gap:26px", key: "ways" }, way("friend", false, "A friend", "Send a link, or type their GitHub name", () => open("invite")),
+      way("friends", true, "A group", "The same rules for everyone in it", () => open("newGroup", { picked: [] })),
+      has("company") && site("work", "My company", "Sign in with your work account", "/company"), has("oss") && site("open source", "An open source project", "Give a little to code you love", "/oss"))]
+  },
+  invite: () => {
+    const join = () => { const link = ui.paste.trim(); if (link) { closeSheet(); ui.paste = ""; herdctrlJoin(link) } }
+    return [headOf(null, "Who helps you out?"), !placesOf().length ? noPlaces() : [teamList(), tellThem(), ui.byLink && byLink()],
+      h("div", { key: "paste" }, h("h3", {}, "Someone invited you?"), field("Paste their link", { value: ui.paste, oninput: e => ui.paste = e.target.value, onkeydown: enter(join) }, "link-simple", small("Open", join))),
+      foot(placesOf().length > 0 && !ui.byLink && btn("Make a link instead", () => set({ byLink: true }), "word", { sign: "link-simple" }), btn("Done", closeSheet, "main"))]
+  },
+  computer: s => {
+    const c = (view.Computers || []).find(c => c.ID === s.id)
+    if (!c) return [headOf(null, "This computer is gone"), foot(btn("Done", closeSheet, "main"))]
+    const save = async () => { const name = s.name.trim(); if (!name || name === c.Name || await order({ Do: "name computer", ID: c.ID, Label: name })) closeSheet() }
+    const anew = async () => { if (await sure("Start over here?", "All your other computers are signed out, and the people you work with have to connect with you again. Invitations that you sent before are over.\n\nTell them now. Until their herdctrl hears of it, whoever has the other computer can still work with them.", "Start over") && await order({ Do: "start anew" })) closeSheet() }
+    return [headOf(h("span", { class: "tile round", style: "width:44px;height:44px" }, icon("laptop", 24)), c.Name || "A computer"),
+      h("div", { key: "name" }, field("Its name", { id: "computer-name", tall: true, maxlength: 40, value: s.name, oninput: e => s.name = e.target.value, onkeydown: enter(save) })),
+      (c.Agents || []).length > 0 && h("div", { class: "col", style: "--gap:14px", key: "agents" }, c.Agents.map(a => line(logo(a.agent, 22), `${NAMES[agentOf(a.agent)]} ${a.plan || ""}`.trim(), a.out ? "Can’t help now" : ""))),
+      !c.This && h("p", { key: "stolen" }, btn("My other computer was stolen", anew, "word")),
+      foot(!c.This && btn("Remove", async () => { if (await sure(`Remove ${c.Name || "this computer"}?`, "It is signed out, and needs your yes to come back. It keeps the key that says it is you, so do this only with a computer that stays yours.\n\nDid you sell it, give it away or lose it? Then start over, so that nobody else can work as you.", "Remove", "Start over", anew) && await order({ Do: "remove computer", ID: c.ID })) closeSheet() }, "word"), btn("Save", save, "main"))]
+  },
+  invited: ({ id }) => {
+    const i = (view.Invites || []).find(i => i.ID === id)
+    if (!i) return [headOf(null, "This invitation is gone"), foot(btn("Done", closeSheet, "main"))]
+    const open = i.State === "open"
+    return [headOf(face(i.Label || "+", 44), i.Label || "Someone"), h("p", { class: "soft", key: "about" }, `To work together in ${i.Place}. ${open ? `It works once, until ${day(i.Expires)}.` : "It ended. Make a new one if they still want to join."}`),
+      open && h("div", { class: "row wrap", style: "--gap:8px", key: "ways" }, wayButtons(via => sendAgain(i, via))), ui.shared?.id === i.ID && shared(),
+      foot(btn(open ? "Cancel invitation" : "Remove", async () => { if (await order({ Do: "cancel invite", ID: i.ID })) closeSheet() }, "word"), btn("Done", closeSheet, "main"))]
+  },
+  ran: () => {
+    const r = view.Cloud?.Ran
+    if (!r) return [headOf(null, "You have no cloud machine"), foot(btn("Done", closeSheet, "main"))]
+    return [headOf(null, "What ran on your cloud machine"), h("div", { class: "col", style: "--gap:8px", key: "first" }, h("p", { class: r.Bad ? "warn" : null }, sentence(r.First)), (r.Notes || []).map(n => soft(sentence(n)))),
+      r.Lines?.length > 0 && h("div", { class: "col", style: "--gap:16px", key: "lines" }, r.Lines.map(l => h("div", { class: "col", style: "--gap:8px" }, line(l.strange && h("span", { class: "warn" }, icon("warning-circle", 22)), l.did, `${moment(l.at)}${l.times > 1 ? `, ${l.times} times` : ""}`), l.command && h("p", { class: "code small" }, l.command)))),
+      foot(h("p", { class: "soft small" }, "The list comes from Boat, where your machine is. herdctrl’s server cannot change it."), btn("Done", closeSheet, "main"))]
+  },
+  answer: s => {
+    const t = s.item, send = async () => { if (s.text.trim() && await order({ Do: "reply", ID: t.ID, Note: s.text, Seen: t.Seen })) closeSheet() }
+    return [headOf(face(t.Person, 44), `${t.Person}’s agent asks you`), h("div", { key: "question" }, soft(t.Title), h("p", { class: "text", style: "margin-top:6px" }, t.Note)),
+      h("div", { key: "text" }, area("Your answer", { oninput: e => s.text = e.target.value, onkeydown: e => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) send() } })),
+      foot(h("p", { class: "soft small" }, `It then goes on by itself, on ${owns(t.Person)} computer. Write no passwords.`), btn("Cancel", closeSheet, "word"), btn("Send", send, "main"))]
+  },
+  pick: ({ place }) => {
+    const now = helpersIn(place), all = [...groups().map(g => "#" + g.Name), ...(view.People || []).map(p => p.Name)], fits = all.filter(x => named(x).toLowerCase().includes((ui.find.pick || "").trim().toLowerCase()))
+    return [headOf(null, `Who can help in ${place.split("/").pop()}?`),
+      !all.length ? h("p", { class: "soft" }, "You are not connected to anyone yet.") : all.length > 6 && field("Search", { value: ui.find.pick || "", oninput: e => { ui.find.pick = e.target.value; render() } }, "magnifying-glass"),
+      h("div", { class: "col", key: "who" }, fits.map(x => { const on = now.includes(x); return h("div", { class: "line", key: "k" + x }, helperFace(x, 40), two(named(x), isGroup(x) && "Group. " + (few(membersOf(x), 3) || "Nobody yet")), toggle(on, named(x), to => setHelper(x, place, to))) })),
+      foot(h("p", { class: "soft small" }, all.length ? "They also need push access on the git host. herdctrl never gives access." : ""), !all.length && btn("Invite someone", () => open("invite")), btn("Done", closeSheet, "main"))]
+  },
+  person: ({ name }) => {
+    const p = (view.People || []).find(p => p.Name === name)
+    if (!p) return [headOf(null, `${name} is gone`), foot(btn("Done", closeSheet, "main"))]
+    const used = Object.entries(p.Used || {}).filter(([, n]) => n > 0), inside = groups().filter(g => (g.People || []).includes(name)), shares = [...new Set([...(p.Places || []), ...inside.flatMap(g => g.Places || [])])]
+    return [headOf(face(name, 56), name), p.Again && !maybe(p).length && h("div", { class: "line", key: "again" }, two("Connect again", "One of you has herdctrl on a new computer. Until then no task goes either way."), small("Invite", () => open("invite"), "main")), h("div", { class: "col", style: "--gap:4px", key: "rule" }, ruleText([p]),
+        view.Settings.WhenOut === "send" && say("My tasks ", pick(`Whether my tasks go to ${name}`, [[false, "can go"], [true, "never go"]], p.Rule.Skip, x => setRule(name, { Skip: x })), ` to ${name} by themselves`)),
+      h("p", { class: "soft", key: "used" }, used.length ? `${name} used ${list(used.map(([a, n]) => `${num(n)}% of ${A(a)}`))} since your last reset.` : `${name} used nothing since your last reset.`),
+      groups().length > 0 && h("div", { key: "groups" }, h("h3", {}, "Groups"), h("div", { class: "chips" }, groups().map(g => chip(g.Name, inside.includes(g), () => saveGroups(all => { const x = all.find(x => x.Name === g.Name); x.People = (x.People || []).filter(n => n !== name); if (!inside.includes(g)) x.People.push(name) }), face(g.Name, 26, true))))),
+      h("div", { class: "line", key: "places" }, h("p", { class: "soft grow" }, shares.length ? `You work together in ${list(shares.map(placeName))}.` : "Choose where you work together. Until then, no task goes either way."), small("Projects", () => { closeSheet(); ui.tab = "settings"; goPage("projects") })),
+      foot(btn(`Remove ${name}`, async () => { if (await sure(`Remove ${name}?`, "You can no longer open each other’s tasks.", "Remove") && await order({ Do: "remove", Person: name })) closeSheet() }, "word"), btn("Done", closeSheet, "main"))]
+  },
+  group: ({ name }) => {
+    const g = groups().find(g => g.Name === name), people = view.People || [], placed = new Set([...groups().flatMap(g => g.People || []), ...people.filter(p => (view.Firms || []).some(f => colleague(p, f))).map(p => p.Name)])
+    const members = g ? people.filter(p => (g.People || []).includes(p.Name)) : people.filter(p => !placed.has(p.Name))
+    return [headOf(face(name || "friends", 44, true), name || "Friends"),
+      !g && h("div", { class: "col", key: "lend" }, lendable().map(a => lendSlider(a.Agent)), !lendable().length && h("p", { class: "soft" }, "You have no account of your own to share."), soft("That is the most that everyone together can use in a week.")),
+      members.length > 0 && h("div", { class: "col", style: "--gap:4px", key: "rule" }, ruleText(members)),
+      g && h("div", { key: "members" }, h("h3", {}, "Who is in it"), h("div", { class: "chips" }, people.map(p => chip(p.Name, members.includes(p), () => saveGroups(all => { const x = all.find(x => x.Name === name); x.People = (x.People || []).filter(n => n !== p.Name); if (!members.includes(p)) x.People.push(p.Name) }), face(p.Name, 26))))),
+      foot(g && btn("Delete group", async () => { if (await sure(`Delete ${name}?`, "The people stay. Projects that this group can help in lose it.", "Delete") && await saveGroups(all => all.splice(all.findIndex(x => x.Name === name), 1))) closeSheet() }, "word"), btn("Done", closeSheet, "main"))]
+  },
+  newGroup: s => {
+    const make = async () => { const name = $("group-name").value.trim(); if (name && await saveGroups(all => all.push({ Name: name, People: s.picked, Places: [] }))) open("group", { name }) }
+    return [headOf(null, "A new group"), h("div", { key: "name" }, field("Its name", { id: "group-name", tall: true, maxlength: 40, onkeydown: enter(make) }, "users-three")),
+      h("div", { key: "members" }, h("h3", {}, "Who is in it"), (view.People || []).length ? h("div", { class: "chips" }, view.People.map(p => chip(p.Name, s.picked.includes(p.Name), () => { s.picked = s.picked.includes(p.Name) ? s.picked.filter(n => n !== p.Name) : [...s.picked, p.Name]; render() }, face(p.Name, 26)))) : soft("Nobody yet. You can add people later.")),
+      foot(btn("Cancel", closeSheet, "word"), btn("Make it", make, "main"))]
+  },
+  addPlan: () => [headOf(null, "Add an account"), h("div", { class: "two", key: "two" }, ["claude", "codex"].map(id => h("button", { type: "button", onclick: () => addPlan(id) }, logo(id, 44), NAMES[id])))],
+  adding: () => {
+    const a = view.Adding
+    if (!a) return [headOf(null, "It is over"), foot(btn("Done", closeSheet, "main"))]
+    const id = a.Agent, name = NAMES[agentOf(id)], plan = mineOf(id)
+    if (a.State !== "done") return [headOf(logo(id, 36), ""), h("div", { class: "col", style: "--gap:6px", key: "words", role: "status" }, h("h2", { id: "sheet-title" }, a.State === "failed" ? "That didn’t work" : `Sign in to ${name} in your browser`),
+        h("p", { class: "soft", style: "font-size:16px" }, a.State === "failed" ? sentence(a.Problem) : "Use the account you want to add. Your other ones stay signed in.")),
+      foot(btn("Open it again", () => plan && plan.Tier ? signInTo(id) : ui.fresh ? addPlan(agentOf(id)) : signInTo(id), a.State === "failed" ? "main" : "word"), a.State === "waiting" && btn("I’m done", () => order({ Do: "check plan" }), "main"))]
+    if (!plan || plan.Out) return [headOf(logo(id, 36), "Looking whose it is…"), h("p", { class: "soft", key: "words" }, "This takes a few seconds.")]
+    if (!plan.Kind || plan.Kind === "work" && !plan.Org) return [headOf(logo(id, 36), `Who pays for this ${name}?`), whose(id, () => {})]
+    const work = plan.Kind === "work", ahead = view.Settings.Order.slice(0, view.Settings.Order.indexOf(id)).filter(x => mineOf(x)?.Kind === "personal").at(-1), firm = firmOf(plan.Org)
+    return [headOf(face(work ? plan.Org : "you", 56, work), work ? `This one is ${owns(called(plan.Org))}` : "This one is yours"),
+      h("div", { class: "col", style: "--gap:14px", key: "points" }, point("check", `${A(id)}, paid by ${paid(plan)}`), point("check", work ? `Used automatically on ${owns(called(plan.Org))} projects` : ahead ? `Used when your ${A(ahead)} runs out` : "Used first on your own projects"),
+        work ? point("lock-simple", firm?.Outside ? `Up to ${firm.Outside}% of a week for your own projects, and never for friends` : "Can’t be shared with friends or used anywhere else") : point("users-three", "Share it with friends if you like")),
+      foot(!plan.Held && btn("That’s wrong", () => { order({ Do: "stop adding" }); open("whose", { id }) }, "word"), !work && btn("Share it", () => { order({ Do: "stop adding" }); open("group", { name: "" }) }), btn("Done", closeSheet, "main"))]
+  },
+  whose: ({ id }) => [headOf(logo(id, 36), `Who pays for this ${NAMES[agentOf(id)]}?`), whose(id, closeSheet)],
+  account: ({ id }) => {
+    const a = mineOf(id), order0 = view.Settings.Order || [], here = order0.filter(x => mineOf(x))
+    if (!a) return [headOf(null, "This account is gone"), foot(btn("Done", closeSheet, "main"))]
+    const at = here.indexOf(id), place = n => ["first", "second", "third"][n] || `as number ${n + 1}`, G = agentOf(id), state = stateOf(a.Said ? { ...a, Looking: false } : a) // That it rests is known before it answers.
+    const move = to => { const out = here.filter(x => x !== id); out.splice(to, 0, id); return saveSettings({ Order: [...out, ...order0.filter(x => !here.includes(x))] }) }
+    return [headOf(tile(id, 56), A(id)),
+      state === "out" ? line(h("span", { class: "soft" }, icon("warning-circle", 22)), "Signed out", byItself(id) ? "Run muse login in a terminal." : "Your chats are safe.", !byItself(id) && btn("Sign in", () => signInTo(id), "main")) : state === "rests" ? line(h("span", { class: "soft" }, icon("warning-circle", 22)), "It rests", `${a.Said} ${a.Do}`, goOn(id, "")) : state === "looking" ? null : state === "problem" ? [h("p", { class: "soft", key: "problem" }, sentence(a.Problem)), view.Details && h("div", { key: "details" }, copyDetails(view.Details, "small"))] : state === "quiet" ? h("p", { class: "soft", key: "quiet" }, `${NAMES[G]} says how much is left once you use it.`) : h("div", { class: "line", key: "left" }, meter(id, Math.round(100 - a.Percent)), h("span", { class: "amount" }, Math.round(100 - a.Percent) + "%")),
+      !byItself(id) && line(face(a.Kind === "work" ? a.Org : "you", 40, a.Kind === "work"), a.Kind ? `${upper(paid(a))} ${a.Kind === "work" ? "pays" : "pay"} for it` : "Nobody said who pays for it", a.Held ? "The account itself says so, so it stays there" : a.Kind === "work" ? `It works on ${owns(paid(a))} projects` : a.Kind ? "It is yours to share" : "It is not used until you say so", !a.Held && small("Change", () => open("whose", { id }))),
+      h("div", { class: "col", style: "--gap:4px", key: "how" }, here.length > 1 && say("Use it ", pick("When to use it", here.map((_, n) => [n, place(n)]), at, move)),
+        !byItself(id) && say("I call it ", h("input", { type: "text", value: a.Label || "", placeholder: "nothing yet", "aria-label": "My name for it", maxlength: 40, size: Math.max(11, (a.Label || "").length), onchange: e => order({ Do: "whose plan", ID: id, Place: a.Org || "", Label: e.target.value.trim() }), onkeydown: e => { if (e.key === "Enter") e.target.blur() }, disabled: !a.Kind }))),
+      a.Kind === "personal" && !onlyMine(id) ? lendSlider(id, "For others") : null, onlyMine(id) ? soft(ONLY_MINE[G]) : G === "muse" && soft("herdctrl starts it with training on your code switched off. A teammate’s task starts on it only with you there."),
+      foot(id !== G && btn("Remove", async () => { if (await sure(`Remove ${A(id)}?`, "It is signed out on this computer. Your chats stay.", "Remove") && await order({ Do: "remove plan", ID: id })) closeSheet() }, "word"), btn("What gets used", () => { closeSheet(); ui.tab = "settings"; goPage("uses") }), btn("Done", closeSheet, "main"))]
+  },
+  blocked: ({ item }) => {
+    const { No: u, Project, Next } = item, p = projectAt(Project), work = isWork(u.Agent), by = called(u.By), next = Next && Next !== u.Agent && mineOf(Next) && (p?.Uses || []).some(x => x.Agent === Next && !x.No)
+    return [headOf(u.By ? face(u.By, 56, true) : tile(u.Agent, 56), ""), h("div", { class: "col", style: "--gap:6px", key: "words" }, h("h2", { id: "sheet-title" }, !u.By ? `Who pays for ${A(u.Agent)}?` : work ? `${A(u.Agent)} stays at ${by}` : `${by} uses its own accounts`),
+        h("p", { class: "soft", style: "font-size:16px" }, !u.By ? "herdctrl uses it once you say so." : `${work ? p?.Company ? `${base(Project)} is ${owns(called(p.Company))} project` : `${base(Project)} is your own project` : `${base(Project)} is ${owns(by)} project`}, so ${next ? `your ${A(Next)} finishes this one` : "someone else finishes this one, or it waits. It’s safe"}.`)),
+      foot(u.By ? btn("See the rules", () => { closeSheet(); ui.tab = "settings"; goPage("rules") }, "word") : null, u.By ? btn("OK", closeSheet, "main") : btn("Answer", () => open("whose", { id: u.Agent }), "main"))]
+  },
+}
+// The agent's own sign-in opens in the browser, and the window here follows it.
+async function addPlan(id) { ui.fresh = true; if (await order({ Do: "add plan", ID: id })) open("adding") }
+async function signInTo(id) { ui.fresh = false; if (await order({ Do: "sign in plan", ID: id })) open("adding") }
+
+function step(n) { store("step", ui.step = n); render(); scrollTo(0, 0); if (n === 3) loadSuggest(); if (teamsShown() && view.SignedIn) loadTeams() }
+function setup() {
+  const v = view, done = () => { store("setup", ui.setup = "0"); ui.tab = "now"; store("tab", "now"); render() }
+  const first = (id, title, ...kids) => h("main", { class: "first " + id, key: "setup" + id }, title && h("h1", {}, title), kids)
+  const sheepAt = (name, left, bottom, width) => h("div", { class: "sheep graze", style: `left:${left}%;bottom:${bottom}%;--w:${width}px` }, h("img", { class: "px", src: `/kit/art/${name}.png`, alt: "" }))
+  if (ui.step === 0) return h("main", { class: "welcome", key: "setup0" }, h("div", { class: "view", "aria-hidden": "true" }, h("img", { class: "px art", src: "/kit/art/meadow.png", alt: "" }), sheepAt("sheep", 19.4, 12, 80), sheepAt("sheep-l", 65.3, 12, 96), sheepAt("sheep-l", 47.2, 27, 48)),
+    el("words", h("h1", {}, "Out of tokens? Keep going."), h("p", { class: "soft" }, "When your agent hits its limit, a friend’s agent finishes the task."),
+      h("div", { style: "margin-top:20px" }, v.SignedIn ? btn("Get started", () => step(1), "main large") : signIn()),
+      row(18, !v.SignedIn && btn("Not now", () => step(1), "word"), btn("I have a link", () => { store("setup", ui.setup = "0"); go("people"); open("invite") }, "word"))))
+  const agents = v.Agents || []
+  // What herdctrl does, before it asks for anything. People who understand it choose better on the next pages.
+  if (ui.step === 1) return first("how", "How it works", panel(steps(
+      ["You run out", "herdctrl notices when Claude or Codex hits its limit."],
+      ["Someone you know takes over", "It asks you first. Then a friend or teammate gets the task, and their agent goes on with it on their plan."],
+      ["The work comes back", "You get the finished changes here. Nobody in between can read them, us included."])),
+    h("p", { class: "soft" }, "It goes both ways. When they run out, your agent helps them, up to the part that you choose."),
+    h("div", { class: "buttons foot" }, btn("Continue", () => step(2), "main large")))
+  if (ui.step === 2) {
+    if (v.Looking && agents.length) return first(1, "These are your plans", panel(agents.map(a => line(tile(a.Agent), NAMES[agentOf(a.Agent)], blank(110, 12), blank(84, 24)))), h("div", { class: "buttons foot", role: "status", "aria-label": "Asking your agents" }, btn("Continue", () => step(3), "main large")))
+    const ask = agents.find(a => !a.Problem && (!a.Kind || a.Kind === "work" && !a.Org) && !ui.later)
+    if (ask) return first("whose", null, h("span", { class: "tile", style: "width:64px;height:64px;border-radius:20px" }, logo(ask.Agent, 32)), h("h1", {}, `Who pays for this ${NAMES[agentOf(ask.Agent)]}?`), whose(ask.Agent, () => {}), h("div", { class: "foot" }, btn("I’ll say it later", () => set({ later: true }), "word")))
+    const off = agents.filter(a => a.Problem), on = agents.filter(a => !a.Problem)
+    return first(1, on.length ? "These are your plans" : "No plan here yet",
+      on.length ? panel(on.map(a => line(tile(a.Agent), A(a.Agent), a.Kind === "work" ? `Stays at ${paid(a)}` : onlyMine(a.Agent) ? "Just for you" : a.Kind ? "Yours to share" : "Not used yet", h("span", { class: "row", style: "--gap:8px" }, a.Kind && [face(a.Kind === "work" ? a.Org || "work" : "you", 24, a.Kind === "work"), h("span", { class: "strong" }, a.Kind === "work" ? upper(paid(a)) : "Personal")])))) : h("p", { class: "soft" }, "Install Claude Code or Codex and sign in there, or add an account here."),
+      off.map(a => row(10, logo(a.Agent, 20), soft(a.Out ? `${NAMES[agentOf(a.Agent)]} is here too. Sign in and it shows up.` : `${NAMES[agentOf(a.Agent)]} is here too. Open it once and it shows up.`), a.Out && !onlyMine(a.Agent) && small("Sign in", () => signInTo(a.Agent)))),
+      h("div", { class: "buttons foot" }, btn("Add an account", () => open("addPlan"), "word"), btn("Continue", () => step(3), "main large")))
+  }
+  if (ui.step === 3) return first(3, "Your projects", h("p", { class: "soft", style: "font-size:17px;margin-top:-16px" }, "Found in your recent chats. Adding them shares nothing."), chooser(), folderField(),
+    h("div", { class: "buttons foot" }, btn("Add a folder…", addFolder, "word"), btn(chosen().on.size ? "Continue" : "Skip for now", async () => { await turn; step(4) }, "main large")))
+  if (ui.step === 5) return ready(first, done)
+  return first(4, "Who helps you out?", offers(), !placesOf().length ? h("p", { class: "soft" }, "None of your projects has a remote on a git host, so they stay just yours.") : [teamList(), tellThem(), ui.byLink && byLink()],
+    h("div", { class: "buttons foot" }, placesOf().length > 0 && !ui.byLink && btn("Copy a link instead", () => set({ byLink: true }), "word", { sign: "link-simple" }), btn("Continue", () => step(5), "main large")))
+}
+const steps = (...all) => h("ol", { class: "col", style: "--gap:28px;list-style:none;margin:0;padding:0" }, all.map(([title, about], i) => h("li", { class: "row", style: "--gap:18px;align-items:flex-start" }, h("span", { class: "tile round strong", "aria-hidden": "true" }, String(i + 1)), h("span", { class: "col grow", style: "--gap:4px" }, h("h2", {}, title), h("span", { class: "soft" }, about)))))
+// The last page says what happens from now on, which is nothing that they have to do.
+function ready(first, done) {
+  const v = view, people = (v.People || []).map(p => p.Name), asked = [...new Set((v.Invites || []).filter(i => i.State === "open").map(i => i.Label.split(" ")[0]).filter(Boolean))], alone = !people.length && !asked.length
+  const fact = (sign, title, about, end) => h("div", { class: "line wraps", key: title }, h("span", { class: "tile round" }, icon(sign, 20)), two(title, about), end)
+  return first(5, alone ? "One thing is missing" : "That’s it",
+    h("p", { class: "soft", style: "font-size:17px;margin-top:-16px" }, alone ? "herdctrl needs one person who can help you. You can add them at any time." : "Work with your agents as always. There is nothing to open or start."),
+    panel(alone && fact("users-three", "Nobody can help you yet", "Invite someone you write code with.", small("Invite", () => step(4), "main")),
+      !alone && fact("users-three", people.length ? `${orMany(people)} can help you` : `You invited ${orMany(asked)}`, people.length ? lendText() + "." : "It starts once they say yes in herdctrl."),
+      fact("laptop", native ? "herdctrl is in your menu bar" : "herdctrl runs in the background", "It opens with your computer. Close this window whenever you like."),
+      fact("check", v.Settings.WhenOut === "send" ? "When you run out, the task goes by itself" : "When you run out, it asks you", v.Settings.WhenOut === "send" ? "You can change that in Settings." : "You see exactly what goes before it goes."),
+      v.Cloud?.Linked && fact("link-simple", "The website is the same account", "Look there for tasks from anywhere, or let a cloud machine help while this computer is off.", link("Open", v.Cloud.Dashboard, "small"))),
+    h("div", { class: "buttons foot" }, btn("Back", () => step(4), "word"), btn(alone ? "Do it later" : "Done", done, "main large")))
+}
+
+function go(to) { ui.tab = to; ui.page = ui.at = ui.project = null; store("tab", to); scrollTo(0, 0); render() }
+function render() {
+  if (!view) return
+  const v = view
+  if (ui.setup === undefined) store("setup", ui.setup = !(v.Projects || []).length && !(v.People || []).length && !(v.Invites || []).length ? "1" : "0")
+  let page
+  if (v.Joining && !ui.joinLater) page = [joinScreen()]
+  else if (ui.setup === "1") page = [setup()]
+  else if (ui.tab === "settings" && ui.page) page = pages[ui.page]()
+  else {
+    const tab = (name, id) => h("button", { type: "button", class: "tab", "aria-current": ui.tab === id ? "page" : "false", onclick: () => go(id) }, name,
+      id === "people" && ui.tab !== "people" && (ui.joining || (v.Asks || []).length > 0) && h("span", { class: "dot", role: "img", "aria-label": "An invitation is waiting" }))
+    page = [h("nav", { class: "over", "aria-label": "Sections" }, tab("Now", "now"), tab("People", "people"), h("button", { type: "button", class: "gear", "aria-label": "Settings", "aria-current": ui.tab === "settings" ? "page" : "false", onclick: () => go("settings") }, icon("gear-six", 26))),
+      h("main", { class: ui.tab === "people" ? "close" : "", key: "tab-" + ui.tab }, tabs[ui.tab]())]
+  }
+  children($("root"), page.flat(Infinity).filter(Boolean))
+  const d = $("sheet"), w = $("wrong")
+  children(d, [...sheet().flat(Infinity).filter(Boolean), ...(w.parentNode === d ? [w] : [])])
+}
+
+const alone = (sign, title, about, ...then) => children($("root"), [h("main", { style: "padding-top:96px" }, h("section", { class: "panel", role: "status" }, el("trouble", h("span", { class: "tile round" }, icon(sign, 22)), el("words", h("h2", {}, title), h("p", { class: "soft" }, about)), then)))])
+async function poll() {
+  if (!busy) try {
+    const before = orders, v = await call("/view")
+    if (!busy && orders === before && (v.Looking || reset(v.Checked))) { const now = JSON.stringify(v); if (now !== drawn) { drawn = now; view = v; arrived(); render(); if (teamsShown() && v.SignedIn) loadTeams() } }
+    if (ui.failed && ui.sheet) showSheet() // with all that was typed in it
+    ui.failed = ""
+  } catch (e) {
+    if (!ui.failed) {
+      ui.failed = wordsOf(e)
+      if ($("sheet").open) $("sheet").close()
+      if (e.gone) alone("plugs", "herdctrl isn’t running", native ? "Until it runs, no task goes out or comes back. Open herdctrl again, and this page comes back." : "Until it runs, no task goes out or comes back. Open herdctrl again. It opens a new page, so you can close this one.")
+      else if (e.old) alone("warning-circle", "This page is from before", "Open herdctrl again. It opens the right page, so you can close this one.")
+      else alone("warning-circle", "This page can’t be shown", "Open herdctrl again. If it stays like this, ask for help with the details.", copyDetails(detailsOf(e)))
+    }
+    drawn = ""
+  }
+  setTimeout(poll, 2000)
+}
+for (const now of ["online", "offline"]) addEventListener(now, render)
+children($("root"), [h("main", { class: "opening", role: "status", "aria-label": "Opening herdctrl" }, h("img", { class: "px", src: "/kit/art/sheep.png", alt: "" }))])
+poll()
+</script>
+</body>
+</html>

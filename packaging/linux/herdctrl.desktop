@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=herdctrl
+Comment=Hand an unfinished agent task to a teammate
+Exec=herdctrl app
+Icon=herdctrl
+Terminal=false
+Categories=Development;
